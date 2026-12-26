@@ -142,10 +142,10 @@ func renderDOM(t *testing.T, bin, url string) string {
 // cspFailures returns CSP-violation log lines that signal a real policy
 // break: an inline script or a required script/style/worker being
 // refused. Violations for the UIs' intentional third-party phone-home
-// (Scalar's fonts and registry API, Redoc's external logo) are expected
+// (Scalar's registry API, Redoc's external logo) are expected
 // and tolerated — the policy blocks those on purpose.
 func cspFailures(dom string) []string {
-	tolerated := []string{"fonts.scalar.com", "api.scalar.com", "cdn.redoc.ly"}
+	tolerated := []string{"api.scalar.com", "cdn.redoc.ly"}
 	var bad []string
 	for _, ln := range strings.Split(dom, "\n") {
 		violation := strings.Contains(ln, "violates the following Content Security Policy") ||
@@ -282,8 +282,11 @@ func TestUISmokeWithConfig(t *testing.T) {
 	// boot+CSP only (its config effects are colour/layout, not text).
 	scalarReenable := map[string]any{
 		"showDeveloperTools": "always",
-		"mcp":                map[string]any{"disabled": false},
-		"agent":              map[string]any{"disabled": false},
+		// Scalar only renders the sidebar "Generate MCP" link on a
+		// localhost origin (where the smoke server runs) when the MCP
+		// config carries a name or url, so give it a name.
+		"mcp":   map[string]any{"disabled": false, "name": "smoke"},
+		"agent": map[string]any{"disabled": false},
 	}
 	uis := []struct {
 		name    string

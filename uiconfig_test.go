@@ -103,8 +103,8 @@ func TestUICSPSafeDefaults(t *testing.T) {
 	if c.UIConfig["showDeveloperTools"] != "never" {
 		t.Errorf("scalar default showDeveloperTools = %v, want never", c.UIConfig["showDeveloperTools"])
 	}
-	if c.UIConfig["withDefaultFonts"] != false {
-		t.Errorf("scalar default withDefaultFonts = %v, want false", c.UIConfig["withDefaultFonts"])
+	if c.UIConfig["hideOpenInAiLinks"] != true {
+		t.Errorf("scalar default hideOpenInAiLinks = %v, want true", c.UIConfig["hideOpenInAiLinks"])
 	}
 	if ag, _ := c.UIConfig["agent"].(map[string]any); ag["disabled"] != true {
 		t.Errorf("scalar default agent = %v, want disabled", c.UIConfig["agent"])

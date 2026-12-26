@@ -18,7 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   DOMPurify (3.4.13, was 3.4.6) and the new Swagger UI bundle a newer
   one too (3.4.17, was 3.4.13). The configuration and CSP contracts stdocs
   relies on are unchanged, and the Scalar defaults still keep the
-  developer tools, the agent and the MCP button off. The SRI hashes and
+  developer tools, the agent and the MCP button off, and now also hide
+  the "Open in" links to third-party AI services that Scalar 1.89 shows
+  on public origins (`hideOpenInAiLinks`); the deprecated
+  `withDefaultFonts` default is dropped because Scalar no longer loads
+  web fonts. The SRI hashes and
   vendored bytes are re-pinned, verified byte-identical across the npm
   tarballs and jsDelivr; Scalar, Redoc and Swagger UI carry SLSA build
   provenance from their upstream repositories.

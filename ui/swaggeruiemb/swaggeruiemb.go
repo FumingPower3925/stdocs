@@ -29,7 +29,7 @@
 //	mux.ServeMux.Handle("GET /docs/_assets/", http.StripPrefix(
 //	    "/docs/_assets/", swaggeruiemb.AssetHandler()))
 //
-// The asset handler adds about 1.7 MB to your binary and is only
+// The asset handler adds about 2.0 MB to your binary and is only
 // included if you import this sub-package.
 package swaggeruiemb
 
