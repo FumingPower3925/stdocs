@@ -282,9 +282,10 @@ func TestUISmokeWithConfig(t *testing.T) {
 	// boot+CSP only (its config effects are colour/layout, not text).
 	scalarReenable := map[string]any{
 		"showDeveloperTools": "always",
-		// Scalar only renders the sidebar "Generate MCP" link on a
-		// localhost origin (where the smoke server runs) when the MCP
-		// config carries a name or url, so give it a name.
+		// Scalar only renders the sidebar MCP link on a localhost origin
+		// (where the smoke server runs) when the MCP config carries a
+		// name or url, so give it a name. A named config also switches
+		// the link's label from "Generate MCP" to "Connect MCP".
 		"mcp":   map[string]any{"disabled": false, "name": "smoke"},
 		"agent": map[string]any{"disabled": false},
 	}
@@ -296,11 +297,11 @@ func TestUISmokeWithConfig(t *testing.T) {
 		present []string // config-effect text that must appear
 		absent  []string // config-effect text that must be gone
 	}{
-		{"scalaremb", false, scalaremb.WithUI(scalaremb.WithConfiguration(scalarReenable)), opMarkers, []string{"Ask AI", "Generate MCP"}, nil},
+		{"scalaremb", false, scalaremb.WithUI(scalaremb.WithConfiguration(scalarReenable)), opMarkers, []string{"Ask AI", "Connect MCP"}, nil},
 		{"swaggeruiemb", false, swaggeruiemb.WithUI(swaggeruiemb.WithConfiguration(map[string]any{"filter": true, "displayOperationId": true})), opMarkers, []string{"post_widgets"}, nil},
 		{"redocemb", false, redocemb.WithUI(redocemb.WithConfiguration(map[string]any{"hideDownloadButton": true})), opMarkers, nil, nil},
 		{"stoplightemb", false, stoplightemb.WithUI(stoplightemb.WithConfiguration(map[string]any{"hideExport": true, "hideTryItPanel": true})), stoplightMarkers, nil, []string{"Export"}},
-		{"scalar", true, scalar.WithUI(scalar.WithConfiguration(scalarReenable)), opMarkers, []string{"Ask AI", "Generate MCP"}, nil},
+		{"scalar", true, scalar.WithUI(scalar.WithConfiguration(scalarReenable)), opMarkers, []string{"Ask AI", "Connect MCP"}, nil},
 		{"swaggerui", true, swaggerui.WithUI(swaggerui.WithConfiguration(map[string]any{"filter": true, "displayOperationId": true})), opMarkers, []string{"post_widgets"}, nil},
 		{"redoc", true, redoc.WithUI(redoc.WithConfiguration(map[string]any{"hideDownloadButton": true})), opMarkers, nil, nil},
 		{"stoplight", true, stoplight.WithUI(stoplight.WithConfiguration(map[string]any{"hideExport": true, "hideTryItPanel": true})), stoplightMarkers, nil, []string{"Export"}},
