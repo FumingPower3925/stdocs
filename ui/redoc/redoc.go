@@ -17,7 +17,7 @@
 // JavaScript and CSS are loaded from cdn.jsdelivr.net at page load
 // time, so an internet connection is required.
 //
-// The CDN URL is pinned to a specific version (2.5.3, the current
+// The CDN URL is pinned to a specific version (2.5.4, the current
 // latest 2.x). Integrity hashes (sha384) are pre-computed and pinned.
 // Bumping the pinned version requires re-computing the hash (the
 // recipe is inlined above the hash constant below). For an air-gapped
@@ -35,14 +35,14 @@ import (
 // redocVersion is the version of redoc this package is pinned to.
 // Bumping this requires updating the SRI hash below and
 // re-vendoring the bundle in ui/redocemb.
-const redocVersion = "2.5.3"
+const redocVersion = "2.5.4"
 
 // redocSRIHash is the sha384 SRI hash of redoc.standalone.js at
 // the pinned version. Re-compute with:
 //
 //	curl -fsSL "https://cdn.jsdelivr.net/npm/redoc@<ver>/bundles/redoc.standalone.js" \
 //	    | openssl dgst -sha384 -binary | openssl base64 -A
-const redocSRIHash = "sha384-xiEssMQFSpSfLbzRZCGfxxIM5QDb2DTrU6vyoZdp2sV1L6pmOMy6MpTtUoLbpC96"
+const redocSRIHash = "sha384-w447zOpYfw/1Tv/5AK9NfHTlQIqE3RVR6KY62jCyy9zNDgO64cMwGGP1Fj0zJVf5"
 
 // UIOption configures the Redoc UI installed by WithUI.
 type UIOption = uiopt.Option

@@ -19,7 +19,7 @@
 // cdn.jsdelivr.net at page load time, so an internet connection is
 // required.
 //
-// The CDN URLs are pinned to a specific version (9.0.24) and point
+// The CDN URLs are pinned to a specific version (9.0.30) and point
 // at the verbatim web-components.min.js and styles.min.css files
 // from the npm package, so their bytes are deterministic and the
 // sha384 SRI hashes below are pinned in the <script>/<link> tags.
@@ -38,7 +38,7 @@ import (
 // stoplightVersion is the version of @stoplight/elements this
 // package is pinned to. Bumping this requires updating the SRI
 // hashes below and re-vendoring the bundle in ui/stoplightemb.
-const stoplightVersion = "9.0.24"
+const stoplightVersion = "9.0.30"
 
 // SRI hashes (sha384) for the pinned Stoplight Elements assets.
 // Re-compute with:
@@ -48,7 +48,7 @@ const stoplightVersion = "9.0.24"
 //
 // (and the same for styles.min.css).
 const (
-	stoplightJSHash  = "sha384-Kx8v0VsAmmNDqBDAOnY3pQFLUNZNwhakX114rKqExXeXBbDgXHBvasXBU8QxWSMB"
+	stoplightJSHash  = "sha384-cUNgzzIq03hUQLuTMVBz8PsfjA7cwqO8gk+69PetkMuIIgt3N/ecXzm+ee34bsgK"
 	stoplightCSSHash = "sha384-iVQBHadsD+eV0M5+ubRCEVXrXEBj+BqcuwjUwPoVJc0Pb1fmrhYSAhL+BFProHdV"
 )
 

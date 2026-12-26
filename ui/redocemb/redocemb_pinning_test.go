@@ -12,9 +12,9 @@ import (
 
 // redocJSHash is the sha384 hash of the vendored
 // assets/redoc.standalone.js, verified byte-identical to
-// bundles/redoc.standalone.js in the redoc@2.5.3 npm tarball (and
+// bundles/redoc.standalone.js in the redoc@2.5.4 npm tarball (and
 // to the pinned jsDelivr URL). It matches redocSRIHash in ui/redoc.
-const redocJSHash = "sha384-xiEssMQFSpSfLbzRZCGfxxIM5QDb2DTrU6vyoZdp2sV1L6pmOMy6MpTtUoLbpC96"
+const redocJSHash = "sha384-w447zOpYfw/1Tv/5AK9NfHTlQIqE3RVR6KY62jCyy9zNDgO64cMwGGP1Fj0zJVf5"
 
 func sri384(data []byte) string {
 	sum := sha512.Sum384(data)
