@@ -11,11 +11,11 @@ import (
 )
 
 // sha384 hashes of the vendored assets, verified byte-identical to
-// the files in the @stoplight/elements@9.0.24 npm tarball (and to
+// the files in the @stoplight/elements@9.0.30 npm tarball (and to
 // the pinned jsDelivr URLs). They match the SRI hashes in
 // ui/stoplight.
 const (
-	webComponentsJSHash = "sha384-Kx8v0VsAmmNDqBDAOnY3pQFLUNZNwhakX114rKqExXeXBbDgXHBvasXBU8QxWSMB"
+	webComponentsJSHash = "sha384-cUNgzzIq03hUQLuTMVBz8PsfjA7cwqO8gk+69PetkMuIIgt3N/ecXzm+ee34bsgK"
 	stylesCSSHash       = "sha384-iVQBHadsD+eV0M5+ubRCEVXrXEBj+BqcuwjUwPoVJc0Pb1fmrhYSAhL+BFProHdV"
 )
 

@@ -7,7 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-Nothing yet.
+### Changed
+
+- Bumped the bundled docs UIs across the CDN pins, the embedded bundles
+  and the `package.json` tracker: Scalar (`@scalar/api-reference`)
+  1.66.1 to 1.89.0, Stoplight Elements 9.0.24 to 9.0.30, Redoc 2.5.3 to
+  2.5.4 and Swagger UI (`swagger-ui-dist`) 5.32.14 to 5.36.0. Redoc stays
+  on 2.x: 3.x is a new renderer shipped as an ES module and does not fit
+  the classic `<script>` embed. The new Redoc bundle carries a newer
+  DOMPurify (3.4.13, was 3.4.6) and the new Swagger UI bundle a newer
+  one too (3.4.17, was 3.4.13). The configuration and CSP contracts stdocs
+  relies on are unchanged, and the Scalar defaults still keep the
+  developer tools, the agent and the MCP button off, and now also hide
+  the "Open in" links to third-party AI services that Scalar 1.89 shows
+  on public origins (`hideOpenInAiLinks`); the deprecated
+  `withDefaultFonts` default is dropped because Scalar no longer loads
+  web fonts. The SRI hashes and
+  vendored bytes are re-pinned, verified byte-identical across the npm
+  tarballs and jsDelivr; Scalar, Redoc and Swagger UI carry SLSA build
+  provenance from their upstream repositories.
 
 ## [0.9.4] - 2026-08-27
 

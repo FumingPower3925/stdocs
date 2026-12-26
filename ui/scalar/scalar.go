@@ -17,7 +17,7 @@
 // Scalar JavaScript and CSS are loaded from cdn.jsdelivr.net at page
 // load time, so an internet connection is required.
 //
-// The CDN URL is pinned to a specific version (1.66.1) and points at
+// The CDN URL is pinned to a specific version (1.89.0) and points at
 // the verbatim dist/browser/standalone.js file from the npm package,
 // so its bytes are deterministic and the sha384 SRI hash below is
 // pinned in the <script> tag. Bumping the pinned version requires
@@ -35,14 +35,14 @@ import (
 // scalarVersion is the version of @scalar/api-reference this
 // package is pinned to. Bumping this requires updating the SRI
 // hash below and re-vendoring the bundle in ui/scalaremb.
-const scalarVersion = "1.66.1"
+const scalarVersion = "1.89.0"
 
 // scalarSRIHash is the sha384 SRI hash of dist/browser/standalone.js
 // at the pinned version. Re-compute with:
 //
 //	curl -fsSL "https://cdn.jsdelivr.net/npm/@scalar/api-reference@<ver>/dist/browser/standalone.js" \
 //	    | openssl dgst -sha384 -binary | openssl base64 -A
-const scalarSRIHash = "sha384-RkhHYpdjsrJH9sH8RmczPchxNiHEhmW300QwMB/8yg6feduTZu9FBN4W0DJnp50Z"
+const scalarSRIHash = "sha384-xe2T/vWpnA8/GyHv6E94/qAF/Ajwj9UzVI2Q5fRon0voFzu5RRIIc+3+XDsFp5zB"
 
 // UIOption configures the Scalar UI installed by WithUI.
 type UIOption = uiopt.Option
@@ -65,9 +65,10 @@ func WithConfiguration(cfg map[string]any) UIOption {
 // defaultConfig disables the Scalar features that cannot work under the
 // strict default Content-Security-Policy, so the page has no dead chrome:
 // the "Ask AI" agent and "Generate MCP" button call scalar.com (blocked
-// by connect-src 'self'), and the default web fonts come from
-// fonts.scalar.com (blocked by font-src). The developer tools are hidden
-// too (they only appear on localhost by default). Every key is a plain
+// by connect-src 'self'), and the "Open in" menu links every operation to
+// third-party AI services, so
+// those links are hidden. The developer tools are hidden too (they only
+// appear on localhost by default). Every key is a plain
 // default that a caller's WithConfiguration overrides — pass, for
 // example, WithConfiguration(map[string]any{"agent": map[string]any{
 // "disabled": false}}) to bring "Ask AI" back (and relax the CSP with
@@ -78,7 +79,7 @@ func defaultConfig() map[string]any {
 		"showDeveloperTools": "never",
 		"agent":              map[string]any{"disabled": true},
 		"mcp":                map[string]any{"disabled": true},
-		"withDefaultFonts":   false,
+		"hideOpenInAiLinks":  true,
 	}
 }
 
@@ -97,10 +98,10 @@ func WithUI(opts ...UIOption) stdocs.Option {
 // cspPolicy is the Content-Security-Policy served with the Scalar docs
 // page. The bundle loads from jsdelivr; style-src keeps 'unsafe-inline'
 // because Scalar injects styles at runtime, but script-src has no
-// 'unsafe-inline'. External fonts (fonts.scalar.com) and the Scalar
-// registry API (api.scalar.com) are deliberately not allowed, so the
-// page makes no third-party connections and Scalar falls back to system
-// fonts. Browser-verified by the uismoke CSP test; override with
+// 'unsafe-inline'. The Scalar registry API (api.scalar.com) is
+// deliberately not allowed, so the page makes no third-party
+// connections (Scalar uses the system font stack and loads no web
+// fonts). Browser-verified by the uismoke CSP test; override with
 // stdocs.WithCSP.
 const cspPolicy = "default-src 'none'; base-uri 'none'; form-action 'none'; " +
 	"frame-ancestors 'self'; img-src 'self' data:; font-src 'self' data:; " +

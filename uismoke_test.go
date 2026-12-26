@@ -142,10 +142,10 @@ func renderDOM(t *testing.T, bin, url string) string {
 // cspFailures returns CSP-violation log lines that signal a real policy
 // break: an inline script or a required script/style/worker being
 // refused. Violations for the UIs' intentional third-party phone-home
-// (Scalar's fonts and registry API, Redoc's external logo) are expected
+// (Scalar's registry API, Redoc's external logo) are expected
 // and tolerated — the policy blocks those on purpose.
 func cspFailures(dom string) []string {
-	tolerated := []string{"fonts.scalar.com", "api.scalar.com", "cdn.redoc.ly"}
+	tolerated := []string{"api.scalar.com", "cdn.redoc.ly"}
 	var bad []string
 	for _, ln := range strings.Split(dom, "\n") {
 		violation := strings.Contains(ln, "violates the following Content Security Policy") ||
@@ -282,8 +282,12 @@ func TestUISmokeWithConfig(t *testing.T) {
 	// boot+CSP only (its config effects are colour/layout, not text).
 	scalarReenable := map[string]any{
 		"showDeveloperTools": "always",
-		"mcp":                map[string]any{"disabled": false},
-		"agent":              map[string]any{"disabled": false},
+		// Scalar only renders the sidebar MCP link on a localhost origin
+		// (where the smoke server runs) when the MCP config carries a
+		// name or url, so give it a name. A named config also switches
+		// the link's label from "Generate MCP" to "Connect MCP".
+		"mcp":   map[string]any{"disabled": false, "name": "smoke"},
+		"agent": map[string]any{"disabled": false},
 	}
 	uis := []struct {
 		name    string
@@ -293,11 +297,11 @@ func TestUISmokeWithConfig(t *testing.T) {
 		present []string // config-effect text that must appear
 		absent  []string // config-effect text that must be gone
 	}{
-		{"scalaremb", false, scalaremb.WithUI(scalaremb.WithConfiguration(scalarReenable)), opMarkers, []string{"Ask AI", "Generate MCP"}, nil},
+		{"scalaremb", false, scalaremb.WithUI(scalaremb.WithConfiguration(scalarReenable)), opMarkers, []string{"Ask AI", "Connect MCP"}, nil},
 		{"swaggeruiemb", false, swaggeruiemb.WithUI(swaggeruiemb.WithConfiguration(map[string]any{"filter": true, "displayOperationId": true})), opMarkers, []string{"post_widgets"}, nil},
 		{"redocemb", false, redocemb.WithUI(redocemb.WithConfiguration(map[string]any{"hideDownloadButton": true})), opMarkers, nil, nil},
 		{"stoplightemb", false, stoplightemb.WithUI(stoplightemb.WithConfiguration(map[string]any{"hideExport": true, "hideTryItPanel": true})), stoplightMarkers, nil, []string{"Export"}},
-		{"scalar", true, scalar.WithUI(scalar.WithConfiguration(scalarReenable)), opMarkers, []string{"Ask AI", "Generate MCP"}, nil},
+		{"scalar", true, scalar.WithUI(scalar.WithConfiguration(scalarReenable)), opMarkers, []string{"Ask AI", "Connect MCP"}, nil},
 		{"swaggerui", true, swaggerui.WithUI(swaggerui.WithConfiguration(map[string]any{"filter": true, "displayOperationId": true})), opMarkers, []string{"post_widgets"}, nil},
 		{"redoc", true, redoc.WithUI(redoc.WithConfiguration(map[string]any{"hideDownloadButton": true})), opMarkers, nil, nil},
 		{"stoplight", true, stoplight.WithUI(stoplight.WithConfiguration(map[string]any{"hideExport": true, "hideTryItPanel": true})), stoplightMarkers, nil, []string{"Export"}},

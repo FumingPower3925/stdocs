@@ -13,8 +13,8 @@ import (
 // CDN version. Bumping the version requires also updating the
 // SRI hash in redoc.go.
 func TestPinnedVersion(t *testing.T) {
-	if redocVersion != "2.5.3" {
-		t.Errorf("redocVersion = %q, want 2.5.3 (re-run SRI hash update)", redocVersion)
+	if redocVersion != "2.5.4" {
+		t.Errorf("redocVersion = %q, want 2.5.4 (re-run SRI hash update)", redocVersion)
 	}
 	wantURL := fmt.Sprintf("https://cdn.jsdelivr.net/npm/redoc@%s/bundles/redoc.standalone.js", redocVersion)
 	if !strings.Contains(redocHTML, `src="`+wantURL+`"`) {

@@ -6,7 +6,7 @@
 // UI JavaScript and CSS in your binary so the docs UI works
 // without an internet connection.
 //
-// The vendored bundle is pinned to swagger-ui-dist@5.32.14 and its
+// The vendored bundle is pinned to swagger-ui-dist@5.36.0 and its
 // sha384 SRI hash is set in the sibling ui/swaggerui package.
 //
 // To use it:
@@ -29,7 +29,7 @@
 //	mux.ServeMux.Handle("GET /docs/_assets/", http.StripPrefix(
 //	    "/docs/_assets/", swaggeruiemb.AssetHandler()))
 //
-// The asset handler adds about 1.7 MB to your binary and is only
+// The asset handler adds about 2.0 MB to your binary and is only
 // included if you import this sub-package.
 package swaggeruiemb
 
@@ -50,13 +50,13 @@ import (
 // anyway). Bumping the version requires updating swaggerUIVersion,
 // the URLs below, the SRI hashes in ui/swaggerui, and the hash pins
 // in the tests.
-//go:generate bash -c "curl -fsSL https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.32.14/swagger-ui-bundle.js -o assets/swagger-ui-bundle.js"
-//go:generate bash -c "curl -fsSL https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.32.14/swagger-ui.css -o assets/swagger-ui.css"
+//go:generate bash -c "curl -fsSL https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/swagger-ui-bundle.js -o assets/swagger-ui-bundle.js"
+//go:generate bash -c "curl -fsSL https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/swagger-ui.css -o assets/swagger-ui.css"
 
 // swaggerUIVersion is the version of swagger-ui-dist vendored under
 // assets/. It must match the devDependencies entry in the repo-root
 // package.json.
-const swaggerUIVersion = "5.32.14"
+const swaggerUIVersion = "5.36.0"
 
 //go:embed assets/*
 var assetsFS embed.FS

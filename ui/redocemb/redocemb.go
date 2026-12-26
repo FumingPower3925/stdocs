@@ -6,7 +6,7 @@
 // bundle in your binary so the docs UI works without an internet
 // connection.
 //
-// The vendored bundle is pinned to redoc@2.5.3 and its sha384 SRI
+// The vendored bundle is pinned to redoc@2.5.4 and its sha384 SRI
 // hash is set in the sibling ui/redoc package.
 //
 // To use it:
@@ -49,12 +49,12 @@ import (
 // `go generate` cannot run inside the module cache anyway). Bumping
 // the version requires updating redocVersion, the URL below, the
 // SRI hash in ui/redoc, and the hash pin in the tests.
-//go:generate bash -c "curl -fsSL https://cdn.jsdelivr.net/npm/redoc@2.5.3/bundles/redoc.standalone.js -o assets/redoc.standalone.js"
+//go:generate bash -c "curl -fsSL https://cdn.jsdelivr.net/npm/redoc@2.5.4/bundles/redoc.standalone.js -o assets/redoc.standalone.js"
 
 // redocVersion is the version of redoc vendored under assets/. It
 // must match the devDependencies entry in the repo-root
 // package.json.
-const redocVersion = "2.5.3"
+const redocVersion = "2.5.4"
 
 //go:embed assets/*
 var assetsFS embed.FS

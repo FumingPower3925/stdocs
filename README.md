@@ -109,8 +109,8 @@ mux := stdocs.New(stdocs.WithTitle("My API"), scalar.WithUI())
 | UI                              | CDN sub-package                       | Embedded sub-package                       |
 | ------------------------------- | ------------------------------------- | ------------------------------------------ |
 | _(default)_ (built-in, ~10 KB)  | —                                     | —                                          |
-| Scalar                          | `ui/scalar` (~3.6 MB from the CDN)    | `ui/scalaremb` (~3.6 MB in your binary)    |
-| Swagger UI                      | `ui/swaggerui` (~1.7 MB from the CDN) | `ui/swaggeruiemb` (~1.7 MB in your binary) |
+| Scalar                          | `ui/scalar` (~4.9 MB from the CDN)    | `ui/scalaremb` (~4.9 MB in your binary)    |
+| Swagger UI                      | `ui/swaggerui` (~2.0 MB from the CDN) | `ui/swaggeruiemb` (~2.0 MB in your binary) |
 | Redoc                           | `ui/redoc` (~1.1 MB from the CDN)     | `ui/redocemb` (~1.1 MB in your binary)     |
 | Stoplight                       | `ui/stoplight` (~2.4 MB from the CDN) | `ui/stoplightemb` (~2.4 MB in your binary) |
 
@@ -126,7 +126,7 @@ mux := stdocs.New(stdocs.WithTitle("My API"), scalar.WithUI(
 
 The map is the UI's own configuration: a JSON object for Scalar, Swagger UI, and Redoc, and `<elements-api>` element attributes for Stoplight (which has no JSON-config object). Each sub-package's `WithConfiguration` documents the keys it accepts and links the upstream reference.
 
-To match the strict default CSP, the UIs disable the features that can't work under it out of the box — Scalar's "Ask AI" / "Generate MCP" and external fonts, and Swagger UI's spec-validator badge — so there's no dead chrome. They're plain defaults: `WithConfiguration` overrides them at the top level (e.g. `{"agent": {"disabled": false}}` re-enables Scalar's "Ask AI" — a nested object replaces the default whole, so re-state any sub-key you want to keep), and you relax the CSP itself with `WithCSP` or `WithDocsSecurityHeaders(false)`.
+To match the strict default CSP, the UIs disable the features that can't work under it out of the box — Scalar's "Ask AI" / "Generate MCP" and its "Open in" links to third-party AI services, and Swagger UI's spec-validator badge — so there's no dead chrome. They're plain defaults: `WithConfiguration` overrides them at the top level (e.g. `{"agent": {"disabled": false}}` re-enables Scalar's "Ask AI" — a nested object replaces the default whole, so re-state any sub-key you want to keep), and you relax the CSP itself with `WithCSP` or `WithDocsSecurityHeaders(false)`.
 
 ## Documentation
 
