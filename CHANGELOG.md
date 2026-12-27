@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.9.5] - 2026-12-27
+
+### Added
+
+- `cmd/sync-ui-bundles`, a standard-library-only maintainer tool that
+  re-pins the bundled docs UIs from the repo-root `package.json`. For
+  each of the four UI packages it reads the pinned version, downloads the
+  npm tarball without running npm or any lifecycle script, verifies it
+  against the registry's sha512 integrity value, extracts the exact
+  bundle files, checks that jsDelivr serves the same bytes, and rewrites
+  the version constants, the sha384 SRI pins and the vendored assets
+  under `ui/*emb/assets`. `go run ./cmd/sync-ui-bundles -check` (alias
+  `-dry-run`) changes nothing and exits non-zero when anything is out of
+  sync. The module still has no dependencies.
+- A regression test that pins the `QUERY` method's request body,
+  parameters and responses on every OpenAPI version, and one for
+  streaming response media types (`text/event-stream`,
+  `application/jsonl`).
+
 ### Changed
 
 - Bumped the bundled docs UIs across the CDN pins, the embedded bundles
@@ -938,7 +959,8 @@ Initial release.
   Dependabot for gomod/actions/npm with per-package version-parity
   tests, and a runnable demo (`cmd/demo`).
 
-[Unreleased]: https://github.com/FumingPower3925/stdocs/compare/v0.9.4...HEAD
+[Unreleased]: https://github.com/FumingPower3925/stdocs/compare/v0.9.5...HEAD
+[0.9.5]: https://github.com/FumingPower3925/stdocs/compare/v0.9.4...v0.9.5
 [0.9.4]: https://github.com/FumingPower3925/stdocs/compare/v0.9.3...v0.9.4
 [0.9.3]: https://github.com/FumingPower3925/stdocs/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/FumingPower3925/stdocs/compare/v0.9.1...v0.9.2

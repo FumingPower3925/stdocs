@@ -53,6 +53,24 @@ maintainers too. CI must be green (the `CI OK` check) before merge.
   and the per-version compatibility matrix (`Go X.Y.Z`), which runs
   the suite on every supported Go release.
 
+## Bumping the docs UI bundles
+
+`package.json` is the source of truth for the four bundled UI versions
+(Scalar, Stoplight Elements, Redoc, Swagger UI). After changing a version
+there (or merging a Dependabot bump), re-pin everything with:
+
+```bash
+go run ./cmd/sync-ui-bundles          # update pins and vendored assets
+go run ./cmd/sync-ui-bundles -check   # verify only; exits 1 if out of sync
+```
+
+The tool downloads each npm tarball directly (no `npm install`, no
+lifecycle scripts), verifies its sha512 integrity against the registry,
+confirms jsDelivr serves identical bytes, then rewrites the version
+constants, SRI hashes and `ui/*emb/assets` in one go. Nothing is written
+if any check fails. It needs network access and uses only the standard
+library.
+
 ## Releasing
 
 Releases are cut by the project maintainers from `main`. The release
