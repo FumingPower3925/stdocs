@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.9.6] - 2026-12-27
+
 ### Added
 
 - `WithStreamResponse(status, contentType, itemBody)` documents a streamed
@@ -975,7 +979,8 @@ Initial release.
   Dependabot for gomod/actions/npm with per-package version-parity
   tests, and a runnable demo (`cmd/demo`).
 
-[Unreleased]: https://github.com/FumingPower3925/stdocs/compare/v0.9.5...HEAD
+[Unreleased]: https://github.com/FumingPower3925/stdocs/compare/v0.9.6...HEAD
+[0.9.6]: https://github.com/FumingPower3925/stdocs/compare/v0.9.5...v0.9.6
 [0.9.5]: https://github.com/FumingPower3925/stdocs/compare/v0.9.4...v0.9.5
 [0.9.4]: https://github.com/FumingPower3925/stdocs/compare/v0.9.3...v0.9.4
 [0.9.3]: https://github.com/FumingPower3925/stdocs/compare/v0.9.2...v0.9.3
