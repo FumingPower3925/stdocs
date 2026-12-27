@@ -332,7 +332,9 @@ func responseDoc(resp *spec.Response, lines []string) []string {
 	if resp == nil {
 		return lines
 	}
-	if ct := strings.ToLower(resp.ContentType); ct != "" && !strings.Contains(ct, "json") {
+	if resp.Stream {
+		lines = append(lines, "@stream each item of the "+resp.ContentType+" sequence has this type")
+	} else if ct := strings.ToLower(resp.ContentType); ct != "" && !strings.Contains(ct, "json") {
 		lines = append(lines, "@contentType "+resp.ContentType)
 	}
 	names := make([]string, 0, len(resp.Headers))

@@ -251,10 +251,14 @@ func (d *driftWarner) rebuild() error {
 			if resp != nil {
 				declaredCT = strings.ToLower(resp.ContentType)
 			}
-			declaredJSON := resp != nil && (resp.BodyValue != nil || resp.Schema != nil) &&
+			stream := resp != nil && resp.Stream
+			// A stream is a sequence of items, not one JSON document:
+			// it is held to its exact declared media type (so jsonl vs
+			// ndjson drift is caught) and never body-shape sampled.
+			declaredJSON := !stream && resp != nil && (resp.BodyValue != nil || resp.Schema != nil) &&
 				(declaredCT == "" || strings.Contains(declaredCT, "json"))
 			dr.jsonByKey[key] = declaredJSON
-			if declaredCT != "" && !strings.Contains(declaredCT, "json") {
+			if declaredCT != "" && (stream || !strings.Contains(declaredCT, "json")) {
 				dr.ctByKey[key] = mediaTypeBase(declaredCT)
 			}
 			if key == "default" {

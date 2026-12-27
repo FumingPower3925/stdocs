@@ -3,6 +3,9 @@ package spec
 import (
 	"encoding/json"
 	"testing"
+
+	"github.com/FumingPower3925/stdocs/internal/schema"
+	"github.com/FumingPower3925/stdocs/internal/version"
 )
 
 // (TestEmitOpenAPI32_SchemaShapeIs31Like removed — it tested
@@ -76,5 +79,41 @@ func TestEmitOpenAPI32_Webhooks(t *testing.T) {
 	}
 	if _, has := m["webhooks"]; !has {
 		t.Errorf("3.2 should include webhooks, got %v", m)
+	}
+}
+
+// A stream response emits itemSchema (no schema) on 3.2 and an array
+// of items on 3.0/3.1, for every version-independent item schema.
+func TestStreamResponseEmission(t *testing.T) {
+	item := &schema.Schema{Type: "object", Properties: map[string]*schema.Schema{"id": {Type: "integer"}}}
+	in := func(v version.SpecVersion) SpecInput {
+		return SpecInput{
+			Info:    Info{Title: "T", Version: "1"},
+			Version: v,
+			Paths: []PathItem{{Path: "/s", Operations: map[string]*Operation{"get": {
+				Method: "GET",
+				Responses: map[string]*Response{"200": {Status: "200", Description: "ok",
+					ContentType: "application/jsonl", Schema: item, Stream: true}},
+			}}}},
+		}
+	}
+	media := func(root map[string]any) map[string]any {
+		return root["paths"].(map[string]any)["/s"].(map[string]any)["get"].(map[string]any)["responses"].(map[string]any)["200"].(map[string]any)["content"].(map[string]any)["application/jsonl"].(map[string]any)
+	}
+	m32 := media(BuildRoot32(in(version.OpenAPI32), ""))
+	if _, ok := m32["schema"]; ok || m32["itemSchema"] == nil {
+		t.Errorf("3.2 media type = %v", m32)
+	}
+	for name, root := range map[string]map[string]any{
+		"3.0": BuildRoot30(in(version.OpenAPI30)),
+		"3.1": BuildRoot31(in(version.OpenAPI31)),
+	} {
+		m := media(root)
+		if _, ok := m["itemSchema"]; ok {
+			t.Errorf("%s emitted itemSchema", name)
+		}
+		if sch, _ := m["schema"].(map[string]any); sch["type"] != "array" || sch["items"] == nil {
+			t.Errorf("%s media type = %v", name, m)
+		}
 	}
 }

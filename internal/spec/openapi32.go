@@ -22,12 +22,15 @@ import (
 //     was NOT removed from the spec) and adds a new
 //     "deviceAuthorization" flow, which OAuthFlows supports via the
 //     DeviceAuthorization field. User flows are forwarded as-is.
-//   - Streaming media type flags, $dynamicRef, multi-content arrays
-//     are 3.2 features we do not yet emit. They are additive and can
-//     land in a follow-up without breaking 3.1 or 3.0.
+//   - Streamed responses (WithStreamResponse) carry itemSchema, the
+//     schema of one item of a sequential media type, instead of
+//     schema; 3.0/3.1 document an array of items instead.
+//   - $dynamicRef and multi-content arrays are 3.2 features we do
+//     not yet emit. They are additive and can land in a follow-up
+//     without breaking 3.1 or 3.0.
 //
-// For the parts of the spec that stdocs emits today, a 3.2 document
-// is wire-compatible with 3.1 plus the optional "$self" field. The
+// Apart from itemSchema on streamed responses, a 3.2 document is
+// wire-compatible with 3.1 plus the optional "$self" field. The
 // user-visible constant is OpenAPI32; the body shape is the same as
 // 3.1.
 func EmitOpenAPI32(in SpecInput, selfURL string) ([]byte, error) {

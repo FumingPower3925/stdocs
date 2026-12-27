@@ -402,8 +402,18 @@ func (e *emitter) buildResponses(responses map[string]*Response) map[string]any 
 			ct = "application/json"
 		}
 		if r.Schema != nil {
-			contentEntry := map[string]any{
-				"schema": e.buildSchema(r.Schema),
+			contentEntry := map[string]any{}
+			switch {
+			case r.Stream && e.is32():
+				// OAS 3.2: a sequential media type describes each
+				// item with itemSchema, not schema.
+				contentEntry["itemSchema"] = e.buildSchema(r.Schema)
+			case r.Stream:
+				// 3.0/3.1 have no itemSchema; an array of items is the
+				// closest valid shape (Lint reports the approximation).
+				contentEntry["schema"] = e.buildSchema(&schema.Schema{Type: "array", Items: r.Schema})
+			default:
+				contentEntry["schema"] = e.buildSchema(r.Schema)
 			}
 			if r.Example != nil {
 				contentEntry["example"] = r.Example

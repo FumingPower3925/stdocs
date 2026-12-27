@@ -7,7 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- `WithStreamResponse(status, contentType, itemBody)` documents a streamed
+  response (`text/event-stream`, `application/jsonl`, `application/x-ndjson`,
+  `application/json-seq`, ...) by the schema of one item. OpenAPI 3.2.0
+  emits the media type with `itemSchema` and no `schema`; 3.0.4 and 3.1.2,
+  which lack `itemSchema`, emit an array of items, and `Lint` reports a
+  `stream-approximation`. `DriftWarn` holds a stream to its exact declared
+  media type without body-shape sampling, and `tsgen` marks the item type
+  with a `@stream` doc line. Item types register as components like any
+  response body.
+
+### Changed
+
+- The package documentation now says the Scalar default hides the
+  third-party "Open in AI" links (`hideOpenInAiLinks`) rather than
+  disabling external web fonts.
 
 ## [0.9.5] - 2026-12-27
 
