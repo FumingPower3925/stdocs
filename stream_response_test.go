@@ -112,6 +112,12 @@ func TestStreamResponseMisuse(t *testing.T) {
 		"empty type":       func() { WithStreamResponse(200, "", streamEvent{}) },
 		"not a media type": func() { WithStreamResponse(200, "jsonl", streamEvent{}) },
 		"nil item":         func() { WithStreamResponse(200, "text/event-stream", nil) },
+		"slash only":       func() { WithStreamResponse(200, "/", streamEvent{}) },
+		"no subtype":       func() { WithStreamResponse(200, "text/", streamEvent{}) },
+		"no type":          func() { WithStreamResponse(200, "/event-stream", streamEvent{}) },
+		"padded":           func() { WithStreamResponse(200, " text/event-stream ", streamEvent{}) },
+		"extra slash":      func() { WithStreamResponse(200, "a/b/c", streamEvent{}) },
+		"slash in param":   func() { WithStreamResponse(200, "foo; a=b/c", streamEvent{}) },
 	}
 	for name, f := range cases {
 		func() {
@@ -147,5 +153,46 @@ func TestDriftWarnStreamResponse(t *testing.T) {
 	got := warnings()
 	if len(got) != 1 || !strings.Contains(got[0], "GET /drift") || !strings.Contains(got[0], "application/jsonl") {
 		t.Fatalf("warnings = %q, want exactly the jsonl/ndjson mismatch", got)
+	}
+}
+
+func TestStreamResponseKeepsParametersAndMediaTypeIdentity(t *testing.T) {
+	m := New(WithTitle("T"), WithVersion(OpenAPI32))
+	m.HandleFunc("GET /e", noop, WithStreamResponse(200, "text/event-stream; charset=utf-8", streamEvent{}))
+	b, err := m.JSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if jget(t, jx(t, b), "paths", "/e", "get", "responses", "200", "content", "text/event-stream; charset=utf-8", "itemSchema") == nil {
+		t.Errorf("parameterized stream media type lost")
+	}
+
+	// Clearing or malforming a stream's media type panics instead of
+	// emitting a broken content key; a valid override still works.
+	for _, bad := range []string{"", "jsonl", " application/jsonl"} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("WithResponseContentType(%q) on a stream must panic", bad)
+				}
+			}()
+			r := &route{op: &Operation{}}
+			WithStreamResponse(200, "text/event-stream", streamEvent{})(r)
+			WithResponseContentType(200, bad)(r)
+		}()
+	}
+	r := &route{op: &Operation{}}
+	WithStreamResponse(200, "text/event-stream", streamEvent{})(r)
+	WithResponseContentType(200, "application/jsonl")(r)
+	if got := r.op.Responses["200"].ContentType; got != "application/jsonl" {
+		t.Errorf("content type = %q", got)
+	}
+}
+
+// The built-in docs page falls back to itemSchema so streamed 3.2
+// responses still render a body example.
+func TestDefaultUIReadsItemSchema(t *testing.T) {
+	if !strings.Contains(defaultUIDoc, "content[ct].schema||content[ct].itemSchema") {
+		t.Error("default UI must fall back to itemSchema for 3.2 stream bodies")
 	}
 }

@@ -91,7 +91,7 @@ function example(schema,depth,seen){
 function typeLabel(s){var d=deref(s);if(d.name)return d.name;var t=d.s.type;if(Array.isArray(t))t=t.filter(function(x){return x!=='null';})[0];if(t==='array'){var it=deref(d.s.items||{});return (it.name||it.s.type||'item')+'[]';}return d.s.format?t+' ('+d.s.format+')':(t||'');}
 function jsonPre(val){var pre=document.createElement('pre');pre.textContent=JSON.stringify(val,null,2);return pre;}
 function h3(t){var e=document.createElement('h3');e.textContent=t;return e;}
-function bodyBlock(parent,content){Object.keys(content).forEach(function(ct){var l=document.createElement('div');l.className='ct';l.textContent=ct;parent.appendChild(l);var sc=content[ct].schema;if(sc)parent.appendChild(jsonPre(example(sc,0,[])));});}
+function bodyBlock(parent,content){Object.keys(content).forEach(function(ct){var l=document.createElement('div');l.className='ct';l.textContent=ct;parent.appendChild(l);var sc=content[ct].schema||content[ct].itemSchema;if(sc)parent.appendChild(jsonPre(example(sc,0,[])));});}
 function buildDetail(op){
   var d=document.createElement('div');d.className='detail';
   if(op.description){var p=document.createElement('p');p.className='ddesc';p.textContent=op.description;d.appendChild(p);}

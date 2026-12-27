@@ -1,6 +1,7 @@
 package stdocs
 
 import (
+	"mime"
 	"strconv"
 	"strings"
 
@@ -226,9 +227,9 @@ func WithResponse(status int, body any) RouteOpt {
 		resp.BodyValue = body
 		resp.BodyDeclared = true
 		// The last body declaration wins in full: undo an earlier
-		// WithRawResponse on the same status, so the two opts replace
-		// each other in either order (mirroring WithBody vs
-		// WithMultipartBody).
+		// WithRawResponse or WithStreamResponse on the same status, so
+		// the opts replace each other in either order (mirroring
+		// WithBody vs WithMultipartBody).
 		if resp.RawBody || resp.Stream {
 			resp.Schema = nil
 			resp.ContentType = ""
@@ -261,9 +262,7 @@ func WithResponse(status int, body any) RouteOpt {
 // content type must be a "type/subtype" media type.
 func WithStreamResponse(status int, contentType string, itemBody any) RouteOpt {
 	validateStatus("WithStreamResponse", status)
-	if !strings.Contains(contentType, "/") || strings.TrimSpace(contentType) == "" {
-		panic("stdocs: WithStreamResponse requires a media type such as \"text/event-stream\", got " + strconv.Quote(contentType))
-	}
+	validateStreamMediaType("WithStreamResponse", contentType)
 	if itemBody == nil {
 		panic("stdocs: WithStreamResponse requires an item body (a zero value of the item type)")
 	}
@@ -275,6 +274,18 @@ func WithStreamResponse(status int, contentType string, itemBody any) RouteOpt {
 		resp.BodyDeclared = true
 		resp.RawBody = false
 		resp.Stream = true
+	}
+}
+
+// validateStreamMediaType panics unless ct is a well-formed media type
+// ("type/subtype", optional parameters) with no surrounding
+// whitespace — it becomes an OpenAPI content key verbatim.
+func validateStreamMediaType(what, ct string) {
+	if ct == "" || ct != strings.TrimSpace(ct) {
+		panic("stdocs: " + what + " requires a media type such as \"text/event-stream\" without surrounding whitespace, got " + strconv.Quote(ct))
+	}
+	if _, _, err := mime.ParseMediaType(ct); err != nil || !strings.Contains(strings.SplitN(ct, ";", 2)[0], "/") {
+		panic("stdocs: " + what + " requires a media type such as \"text/event-stream\", got " + strconv.Quote(ct))
 	}
 }
 
@@ -319,7 +330,14 @@ func ensureResponse(op *Operation, key string) *Response {
 func WithResponseContentType(status int, contentType string) RouteOpt {
 	validateStatus("WithResponseContentType", status)
 	return func(r *route) {
-		ensureResponse(r.op, statusKey(status)).ContentType = contentType
+		resp := ensureResponse(r.op, statusKey(status))
+		// A stream's media type is its identity: it must stay a valid
+		// one, so clearing or malforming it fails fast like
+		// WithStreamResponse does.
+		if resp.Stream {
+			validateStreamMediaType("WithResponseContentType on a stream response:", contentType)
+		}
+		resp.ContentType = contentType
 	}
 }
 
