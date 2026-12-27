@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/sha512"
 	"encoding/base64"
 	"fmt"
@@ -168,10 +169,9 @@ func newFakeWorld(t *testing.T, cdnSkew bool) *fakeWorld {
 		mux.HandleFunc("/tgz/"+dir, func(rw http.ResponseWriter, _ *http.Request) { rw.Write(tgz) })
 
 		// Go pins at 1.0.0 carrying the old hashes.
-		var hashes []string
+		hashes := make([]string, 0, len(b.files))
 		for _, a := range b.files {
 			hashes = append(hashes, sri384([]byte("old:"+b.dir+":"+a.src)))
-			_ = a
 		}
 		w.write(t, filepath.Join("ui", b.dir, b.dir+".go"),
 			fmt.Sprintf("package x\n\nconst %sVersion = \"1.0.0\"\n// pin %s\n", b.dir, strings.Join(hashes, " ")))
@@ -213,7 +213,8 @@ func (w *fakeWorld) write(t *testing.T, rel, body string) {
 
 func (w *fakeWorld) cfg(check bool) (config, *bytes.Buffer) {
 	var out bytes.Buffer
-	return config{root: w.root, registry: w.srv.URL, cdn: w.srv.URL, check: check, client: w.srv.Client(), out: &out}, &out
+	return config{root: w.root, registry: w.srv.URL, cdn: w.srv.URL, check: check, client: w.srv.Client(), out: &out,
+		tarballOK: func(*url.URL) error { return nil }}, &out
 }
 
 func snapshot(t *testing.T, root string) map[string]string {
@@ -233,7 +234,7 @@ func TestRunCheckChangesNothingAndFails(t *testing.T) {
 	w := newFakeWorld(t, false)
 	before := snapshot(t, w.root)
 	cfg, out := w.cfg(true)
-	if err := run(cfg); err == nil || !strings.Contains(err.Error(), "out of sync") {
+	if err := run(context.Background(), cfg); err == nil || !strings.Contains(err.Error(), "out of sync") {
 		t.Fatalf("run(-check) = %v, want out-of-sync error", err)
 	}
 	if !strings.Contains(out.String(), "out of sync: ui/scalar/scalar.go") {
@@ -250,7 +251,7 @@ func TestRunCheckChangesNothingAndFails(t *testing.T) {
 func TestRunUpdatesThenCheckPasses(t *testing.T) {
 	w := newFakeWorld(t, false)
 	cfg, _ := w.cfg(false)
-	if err := run(cfg); err != nil {
+	if err := run(context.Background(), cfg); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := os.ReadFile(filepath.Join(w.root, "ui/scalaremb/assets/standalone.js"))
@@ -267,7 +268,7 @@ func TestRunUpdatesThenCheckPasses(t *testing.T) {
 		t.Errorf("emb version not rewritten:\n%s", emb)
 	}
 	cfg, _ = w.cfg(true)
-	if err := run(cfg); err != nil {
+	if err := run(context.Background(), cfg); err != nil {
 		t.Errorf("-check after update = %v, want nil", err)
 	}
 }
@@ -276,7 +277,7 @@ func TestRunRejectsCDNMismatch(t *testing.T) {
 	w := newFakeWorld(t, true)
 	before := snapshot(t, w.root)
 	cfg, _ := w.cfg(false)
-	err := run(cfg)
+	err := run(context.Background(), cfg)
 	if err == nil || !strings.Contains(err.Error(), "jsDelivr bytes differ") {
 		t.Fatalf("run = %v, want jsDelivr mismatch", err)
 	}
@@ -284,5 +285,133 @@ func TestRunRejectsCDNMismatch(t *testing.T) {
 		if before[k] != v {
 			t.Errorf("a failed run modified %s", k)
 		}
+	}
+}
+
+// makeTarballEntries builds a tarball from explicit headers so tests
+// can include symlinks, duplicates and oversized entries.
+func makeTarballEntries(t *testing.T, entries []tar.Header, bodies []string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(zw)
+	for i := range entries {
+		h := entries[i]
+		h.Size = int64(len(bodies[i]))
+		if err := tw.WriteHeader(&h); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := io.WriteString(tw, bodies[i]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func TestExtractRejectsSymlinkAndDuplicate(t *testing.T) {
+	link := makeTarballEntries(t,
+		[]tar.Header{{Name: "package/a.js", Typeflag: tar.TypeSymlink, Linkname: "/etc/passwd"}}, []string{""})
+	if _, err := extract(link, []string{"a.js"}); err == nil || !strings.Contains(err.Error(), "not a regular file") {
+		t.Errorf("symlink: got %v", err)
+	}
+	dup := makeTarballEntries(t,
+		[]tar.Header{
+			{Name: "package/a.js", Typeflag: tar.TypeReg, Mode: 0o644},
+			{Name: "package/a.js", Typeflag: tar.TypeReg, Mode: 0o644},
+		}, []string{"1", "2"})
+	if _, err := extract(dup, []string{"a.js"}); err == nil || !strings.Contains(err.Error(), "twice") {
+		t.Errorf("duplicate: got %v", err)
+	}
+}
+
+func TestExtractRejectsOversizeEntry(t *testing.T) {
+	big := strings.Repeat("x", maxDownload+1)
+	tgz := makeTarballEntries(t,
+		[]tar.Header{{Name: "package/a.js", Typeflag: tar.TypeReg, Mode: 0o644}}, []string{big})
+	if _, err := extract(tgz, []string{"a.js"}); err == nil || !strings.Contains(err.Error(), "exceeds") {
+		t.Errorf("oversize: got %v", err)
+	}
+}
+
+func TestNPMTarballURL(t *testing.T) {
+	ok := []string{"https://registry.npmjs.org/redoc/-/redoc-2.5.4.tgz"}
+	bad := []string{
+		"http://registry.npmjs.org/redoc/-/redoc-2.5.4.tgz",
+		"https://evil.example/redoc.tgz",
+		"https://registry.npmjs.org.evil.example/x.tgz",
+		"https://registry.npmjs.org:8443/x.tgz",
+		"file:///etc/passwd",
+	}
+	for _, s := range ok {
+		u, _ := url.Parse(s)
+		if err := npmTarballURL(u); err != nil {
+			t.Errorf("%s rejected: %v", s, err)
+		}
+	}
+	for _, s := range bad {
+		u, _ := url.Parse(s)
+		if err := npmTarballURL(u); err == nil {
+			t.Errorf("%s accepted", s)
+		}
+	}
+}
+
+func TestFetchMetaErrors(t *testing.T) {
+	cases := map[string]string{
+		"bad json":      `{`,
+		"wrong version": `{"version":"9.9.9","dist":{"integrity":"sha512-x","tarball":"https://registry.npmjs.org/x.tgz"}}`,
+		"no integrity":  `{"version":"1.0.0","dist":{"tarball":"https://registry.npmjs.org/x.tgz"}}`,
+		"http tarball":  `{"version":"1.0.0","dist":{"integrity":"sha512-x","tarball":"http://registry.npmjs.org/x.tgz"}}`,
+		"foreign host":  `{"version":"1.0.0","dist":{"integrity":"sha512-x","tarball":"https://evil.example/x.tgz"}}`,
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+				io.WriteString(rw, body)
+			}))
+			defer srv.Close()
+			cfg := config{registry: srv.URL, client: srv.Client(), tarballOK: npmTarballURL}
+			if _, _, err := fetchMeta(context.Background(), cfg, "redoc", "1.0.0"); err == nil {
+				t.Error("want error")
+			}
+		})
+	}
+	notFound := httptest.NewServer(http.NotFoundHandler())
+	defer notFound.Close()
+	cfg := config{registry: notFound.URL, client: notFound.Client(), tarballOK: npmTarballURL}
+	if _, _, err := fetchMeta(context.Background(), cfg, "redoc", "1.0.0"); err == nil {
+		t.Error("404 must be an error")
+	}
+}
+
+func TestRunRejectsNonExactVersion(t *testing.T) {
+	w := newFakeWorld(t, false)
+	w.write(t, "package.json", `{"devDependencies":{"@scalar/api-reference":"^1.0.0"}}`)
+	cfg, _ := w.cfg(true)
+	if err := run(context.Background(), cfg); err == nil || !strings.Contains(err.Error(), "exact version") {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestWriteFileAtomic(t *testing.T) {
+	dir := t.TempDir()
+	f := filepath.Join(dir, "sub", "a.txt")
+	if err := writeFileAtomic(f, []byte("one")); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeFileAtomic(f, []byte("two")); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(f); string(b) != "two" {
+		t.Errorf("got %q", b)
+	}
+	if m, _ := filepath.Glob(filepath.Join(dir, "sub", ".sync-ui-bundles-*")); len(m) != 0 {
+		t.Errorf("temp files left behind: %v", m)
 	}
 }

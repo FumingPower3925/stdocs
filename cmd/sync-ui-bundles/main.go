@@ -26,6 +26,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/sha512"
 	"encoding/base64"
 	"encoding/json"
@@ -81,6 +82,10 @@ type config struct {
 	check    bool
 	client   *http.Client
 	out      io.Writer
+	// tarballOK vets the dist.tarball URL the registry returns before
+	// it is fetched. Production uses npmTarballURL; tests that serve
+	// tarballs from a local server substitute their own.
+	tarballOK func(*url.URL) error
 }
 
 func main() {
@@ -93,10 +98,21 @@ func main() {
 	flag.Parse()
 	cfg.client = &http.Client{Timeout: 2 * time.Minute}
 	cfg.out = os.Stdout
-	if err := run(cfg); err != nil {
+	cfg.tarballOK = npmTarballURL
+	if err := run(context.Background(), cfg); err != nil {
 		fmt.Fprintln(os.Stderr, "sync-ui-bundles:", err)
 		os.Exit(1)
 	}
+}
+
+// npmTarballURL accepts only https URLs on the public npm registry, so
+// a hostile or compromised metadata response cannot redirect the
+// download to another host or downgrade it to plain HTTP.
+func npmTarballURL(u *url.URL) error {
+	if u.Scheme != "https" || u.Hostname() != "registry.npmjs.org" || u.Port() != "" {
+		return fmt.Errorf("refusing tarball URL %q: want an https URL on registry.npmjs.org", u.Redacted())
+	}
+	return nil
 }
 
 // change is one pending file write.
@@ -105,8 +121,14 @@ type change struct {
 	data []byte
 }
 
-func run(cfg config) error {
-	manifest, err := os.ReadFile(filepath.Join(cfg.root, "package.json"))
+// say writes a progress line. A failed write to the progress stream
+// must not abort a sync, so the error is dropped on purpose.
+func say(cfg config, format string, args ...any) {
+	_, _ = fmt.Fprintf(cfg.out, format, args...)
+}
+
+func run(ctx context.Context, cfg config) error {
+	manifest, err := readFile(filepath.Join(cfg.root, "package.json"))
 	if err != nil {
 		return err
 	}
@@ -120,23 +142,30 @@ func run(cfg config) error {
 		if !ok {
 			return fmt.Errorf("package.json has no devDependency %s", b.pkg)
 		}
-		cs, err := plan(cfg, b, v)
+		if !versionRE.MatchString(v) {
+			return fmt.Errorf("package.json pins %s to %q; want an exact version like 1.2.3", b.pkg, v)
+		}
+		cs, err := plan(ctx, cfg, b, v)
 		if err != nil {
 			return fmt.Errorf("%s@%s: %w", b.pkg, v, err)
 		}
-		fmt.Fprintf(cfg.out, "%s@%s: verified (%d file(s) to update)\n", b.pkg, v, len(cs))
+		say(cfg, "%s@%s: verified (%d file(s) to update)\n", b.pkg, v, len(cs))
 		changes = append(changes, cs...)
 	}
 	for _, c := range changes {
-		rel, _ := filepath.Rel(cfg.root, c.path)
+		name := c.path
+		if rel, err := filepath.Rel(cfg.root, c.path); err == nil {
+			name = rel
+		}
+		name = filepath.ToSlash(name)
 		if cfg.check {
-			fmt.Fprintf(cfg.out, "out of sync: %s\n", filepath.ToSlash(rel))
+			say(cfg, "out of sync: %s\n", name)
 			continue
 		}
-		if err := os.WriteFile(c.path, c.data, 0o644); err != nil {
+		if err := writeFileAtomic(c.path, c.data); err != nil {
 			return err
 		}
-		fmt.Fprintf(cfg.out, "updated: %s\n", filepath.ToSlash(rel))
+		say(cfg, "updated: %s\n", name)
 	}
 	if cfg.check && len(changes) > 0 {
 		return fmt.Errorf("%d file(s) out of sync with package.json; run without -check", len(changes))
@@ -144,60 +173,127 @@ func run(cfg config) error {
 	return nil
 }
 
+// versionRE matches an exact semver version; ranges, tags and build
+// metadata are rejected so the value is safe inside a URL.
+var versionRE = regexp.MustCompile(`^\d+\.\d+\.\d+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$`)
+
+// readFile reads a path derived from the -root flag. The tool is run
+// by a maintainer on their own checkout, so the path is trusted.
+func readFile(name string) ([]byte, error) {
+	return os.ReadFile(name) //nolint:gosec // G304: maintainer-supplied repo path, not remote input
+}
+
+// writeFileAtomic replaces name with data through a temporary file in
+// the same directory followed by a rename, so an interrupted run never
+// leaves a half-written bundle. An existing file keeps its mode.
+func writeFileAtomic(name string, data []byte) (err error) {
+	mode := os.FileMode(0o644)
+	if fi, statErr := os.Stat(name); statErr == nil {
+		mode = fi.Mode().Perm()
+	}
+	if err = os.MkdirAll(filepath.Dir(name), 0o750); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(name), ".sync-ui-bundles-*")
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			_ = os.Remove(tmp.Name())
+		}
+	}()
+	if _, err = tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err = tmp.Close(); err != nil {
+		return err
+	}
+	if err = os.Chmod(tmp.Name(), mode); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), name)
+}
+
 // plan downloads and verifies one bundle and returns the writes needed
 // to bring the repository to version v. It touches no file.
-func plan(cfg config, b bundle, v string) ([]change, error) {
-	integrity, tarURL, err := fetchMeta(cfg, b.pkg, v)
+func plan(ctx context.Context, cfg config, b bundle, v string) ([]change, error) {
+	extracted, err := download(ctx, cfg, b, v)
 	if err != nil {
 		return nil, err
 	}
-	tgz, err := get(cfg.client, tarURL)
+	assets, hashMap, newHashes, err := planAssets(ctx, cfg, b, v, extracted)
 	if err != nil {
 		return nil, err
 	}
-	if err := verifyIntegrity(tgz, integrity); err != nil {
+	goChanges, err := planGoFiles(cfg, b, v, hashMap, newHashes)
+	if err != nil {
+		return nil, err
+	}
+	return append(assets, goChanges...), nil
+}
+
+// download fetches the release tarball, verifies it against the
+// registry's integrity value and extracts the bundle files.
+func download(ctx context.Context, cfg config, b bundle, v string) (map[string][]byte, error) {
+	integrity, tarURL, err := fetchMeta(ctx, cfg, b.pkg, v)
+	if err != nil {
+		return nil, err
+	}
+	tgz, err := get(ctx, cfg.client, tarURL)
+	if err != nil {
+		return nil, err
+	}
+	if err = verifyIntegrity(tgz, integrity); err != nil {
 		return nil, err
 	}
 	want := make([]string, len(b.files))
 	for i, a := range b.files {
 		want[i] = a.src
 	}
-	extracted, err := extract(tgz, want)
-	if err != nil {
-		return nil, err
-	}
+	return extract(tgz, want)
+}
 
+// planAssets compares every extracted file with jsDelivr and with the
+// vendored copy, returning the asset writes, the old-to-new SRI map
+// and the new hashes.
+func planAssets(ctx context.Context, cfg config, b bundle, v string, extracted map[string][]byte) (changes []change, hashMap map[string]string, newHashes []string, err error) {
+	hashMap = map[string]string{}
+	newHashes = make([]string, 0, len(b.files))
 	embDir := filepath.Join(cfg.root, "ui", b.dir+"emb")
-	var changes []change
-	hashMap := map[string]string{} // old SRI -> new SRI
-	var newHashes []string
 	for _, a := range b.files {
 		data := extracted[a.src]
 		cdnURL := fmt.Sprintf("%s/npm/%s@%s/%s", strings.TrimRight(cfg.cdn, "/"), b.pkg, v, a.src)
-		cdn, err := get(cfg.client, cdnURL)
-		if err != nil {
-			return nil, err
+		cdn, getErr := get(ctx, cfg.client, cdnURL)
+		if getErr != nil {
+			return nil, nil, nil, getErr
 		}
 		if !bytes.Equal(cdn, data) {
-			return nil, fmt.Errorf("%s: jsDelivr bytes differ from the npm tarball", a.src)
+			return nil, nil, nil, fmt.Errorf("%s: jsDelivr bytes differ from the npm tarball", a.src)
 		}
 		newSRI := sri384(data)
 		newHashes = append(newHashes, newSRI)
 		target := filepath.Join(embDir, "assets", a.dst)
-		old, err := os.ReadFile(target)
+		old, readErr := readFile(target)
 		switch {
-		case err == nil:
+		case readErr == nil:
 			hashMap[sri384(old)] = newSRI
 			if !bytes.Equal(old, data) {
 				changes = append(changes, change{target, data})
 			}
-		case errors.Is(err, os.ErrNotExist):
+		case errors.Is(readErr, os.ErrNotExist):
 			changes = append(changes, change{target, data})
 		default:
-			return nil, err
+			return nil, nil, nil, readErr
 		}
 	}
+	return changes, hashMap, newHashes, nil
+}
 
+// planGoFiles rewrites the version and hash pins in ui/<dir> and
+// ui/<dir>emb and checks that every new hash ends up pinned.
+func planGoFiles(cfg config, b bundle, v string, hashMap map[string]string, newHashes []string) ([]change, error) {
 	var goFiles []string
 	for _, d := range []string{b.dir, b.dir + "emb"} {
 		m, err := filepath.Glob(filepath.Join(cfg.root, "ui", d, "*.go"))
@@ -211,9 +307,10 @@ func plan(cfg config, b bundle, v string) ([]change, error) {
 	if err != nil {
 		return nil, err
 	}
+	var changes []change
 	pins := map[string]bool{}
 	for _, f := range goFiles {
-		src, err := os.ReadFile(f)
+		src, err := readFile(f)
 		if err != nil {
 			return nil, err
 		}
@@ -265,19 +362,26 @@ func verifyIntegrity(data []byte, integrity string) error {
 	return nil
 }
 
+// maxTarball caps the decompressed size of a tarball, so entries that
+// are skipped cannot inflate without bound either.
+const maxTarball = 256 << 20
+
 // extract reads the named files (relative to the tarball's "package/"
-// root) out of a gzip tarball. Nothing is written to disk.
+// root) out of a gzip tarball. Nothing is written to disk. A wanted
+// name that appears twice, is not a regular file or is oversized is an
+// error.
 func extract(tgz []byte, names []string) (map[string][]byte, error) {
 	zr, err := gzip.NewReader(bytes.NewReader(tgz))
 	if err != nil {
 		return nil, err
 	}
+	defer func() { _ = zr.Close() }()
 	need := map[string]bool{}
 	for _, n := range names {
 		need[n] = true
 	}
 	got := map[string][]byte{}
-	tr := tar.NewReader(zr)
+	tr := tar.NewReader(io.LimitReader(zr, maxTarball))
 	for {
 		h, err := tr.Next()
 		if errors.Is(err, io.EOF) {
@@ -287,15 +391,24 @@ func extract(tgz []byte, names []string) (map[string][]byte, error) {
 			return nil, err
 		}
 		name, ok := strings.CutPrefix(path.Clean(h.Name), "package/")
-		if !ok || !need[name] || h.Typeflag != tar.TypeReg {
+		if !ok || !need[name] {
 			continue
+		}
+		if h.Typeflag != tar.TypeReg {
+			return nil, fmt.Errorf("package/%s is not a regular file", name)
+		}
+		if _, dup := got[name]; dup {
+			return nil, fmt.Errorf("tarball has package/%s twice", name)
+		}
+		if h.Size > maxDownload {
+			return nil, fmt.Errorf("package/%s exceeds %d bytes", name, maxDownload)
 		}
 		data, err := io.ReadAll(io.LimitReader(tr, maxDownload+1))
 		if err != nil {
 			return nil, err
 		}
 		if len(data) > maxDownload {
-			return nil, fmt.Errorf("%s exceeds %d bytes", name, maxDownload)
+			return nil, fmt.Errorf("package/%s exceeds %d bytes", name, maxDownload)
 		}
 		got[name] = data
 	}
@@ -311,7 +424,7 @@ var versionConst = regexp.MustCompile(`(?m)^const \w*[vV]ersion = "([^"]+)"`)
 
 // currentVersion reads the pinned version constant of a ui package.
 func currentVersion(file string) (string, error) {
-	src, err := os.ReadFile(file)
+	src, err := readFile(file)
 	if err != nil {
 		return "", err
 	}
@@ -369,9 +482,9 @@ func versionBoundary(s string, start, end int) bool {
 }
 
 // fetchMeta returns the sha512 integrity and tarball URL of a release.
-func fetchMeta(cfg config, pkg, version string) (integrity, tarball string, err error) {
+func fetchMeta(ctx context.Context, cfg config, pkg, version string) (integrity, tarball string, err error) {
 	u := fmt.Sprintf("%s/%s/%s", strings.TrimRight(cfg.registry, "/"), url.PathEscape(pkg), url.PathEscape(version))
-	body, err := get(cfg.client, u)
+	body, err := get(ctx, cfg.client, u)
 	if err != nil {
 		return "", "", err
 	}
@@ -382,7 +495,7 @@ func fetchMeta(cfg config, pkg, version string) (integrity, tarball string, err 
 			Tarball   string `json:"tarball"`
 		} `json:"dist"`
 	}
-	if err := json.Unmarshal(body, &m); err != nil {
+	if err = json.Unmarshal(body, &m); err != nil {
 		return "", "", fmt.Errorf("registry metadata: %w", err)
 	}
 	if m.Version != version {
@@ -391,15 +504,26 @@ func fetchMeta(cfg config, pkg, version string) (integrity, tarball string, err 
 	if m.Dist.Integrity == "" || m.Dist.Tarball == "" {
 		return "", "", errors.New("registry metadata lacks dist.integrity or dist.tarball")
 	}
+	tu, err := url.Parse(m.Dist.Tarball)
+	if err != nil {
+		return "", "", fmt.Errorf("registry tarball URL: %w", err)
+	}
+	if err = cfg.tarballOK(tu); err != nil {
+		return "", "", err
+	}
 	return m.Dist.Integrity, m.Dist.Tarball, nil
 }
 
-func get(c *http.Client, u string) ([]byte, error) {
-	resp, err := c.Get(u)
+func get(ctx context.Context, c *http.Client, u string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, http.NoBody)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	resp, err := c.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("GET %s: %s", u, resp.Status)
 	}
