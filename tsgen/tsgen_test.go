@@ -296,3 +296,27 @@ func TestWebhooks30Parity(t *testing.T) {
 		t.Errorf("a 3.1 module carries its webhooks")
 	}
 }
+
+type streamItem struct {
+	ID   int    `json:"id"`
+	Kind string `json:"kind"`
+}
+
+// A streamed response keeps its item type (and the component it
+// references) in the generated TypeScript, flagged as a sequence.
+func TestStreamResponse(t *testing.T) {
+	mux := stdocs.New(stdocs.WithTitle("T"))
+	mux.HandleFunc("GET /events", noop, stdocs.Summary("Events"),
+		stdocs.WithStreamResponse(200, "text/event-stream", streamItem{}))
+	out, err := Generate(mux)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(out)
+	if !strings.Contains(s, "@stream") || !strings.Contains(s, "text/event-stream") {
+		t.Errorf("missing stream doc line:\n%s", s)
+	}
+	if !strings.Contains(s, "streamItem") || !strings.Contains(s, "kind") {
+		t.Errorf("item schema dropped:\n%s", s)
+	}
+}

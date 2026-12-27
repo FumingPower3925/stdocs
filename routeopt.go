@@ -2,6 +2,7 @@ package stdocs
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/FumingPower3925/stdocs/internal/schema"
 	"github.com/FumingPower3925/stdocs/internal/spec"
@@ -228,11 +229,52 @@ func WithResponse(status int, body any) RouteOpt {
 		// WithRawResponse on the same status, so the two opts replace
 		// each other in either order (mirroring WithBody vs
 		// WithMultipartBody).
-		if resp.RawBody {
+		if resp.RawBody || resp.Stream {
 			resp.Schema = nil
 			resp.ContentType = ""
 			resp.RawBody = false
+			resp.Stream = false
 		}
+	}
+}
+
+// WithStreamResponse documents a streamed response — server-sent
+// events, JSON Lines, NDJSON, JSON text sequences — whose body is a
+// sequence of items rather than one document. itemBody is a zero
+// value whose type is reflected (like [WithResponse]) into the schema
+// of ONE item:
+//
+//	mux.HandleFunc("GET /events", stream,
+//	    stdocs.WithStreamResponse(200, "text/event-stream", Event{}),
+//	)
+//
+// On OpenAPI 3.2 the media type carries itemSchema (the item schema,
+// with components registered as usual) and no schema. 3.0.4 and 3.1.2
+// have no itemSchema, so the media type documents the closest valid
+// shape, an array of items; [Mux.Lint] reports it as a
+// "stream-approximation" so consumers know the wire format is a
+// sequence. It is order-independent like the other response
+// decorators, composes with WithResponseDescription/WithResponseHeader,
+// supports status 0 for the "default" response, and replaces an
+// earlier WithResponse or WithRawResponse for the status (and vice
+// versa). The content type and the item body are required, and the
+// content type must be a "type/subtype" media type.
+func WithStreamResponse(status int, contentType string, itemBody any) RouteOpt {
+	validateStatus("WithStreamResponse", status)
+	if !strings.Contains(contentType, "/") || strings.TrimSpace(contentType) == "" {
+		panic("stdocs: WithStreamResponse requires a media type such as \"text/event-stream\", got " + strconv.Quote(contentType))
+	}
+	if itemBody == nil {
+		panic("stdocs: WithStreamResponse requires an item body (a zero value of the item type)")
+	}
+	return func(r *route) {
+		resp := ensureResponse(r.op, statusKey(status))
+		resp.BodyValue = itemBody
+		resp.Schema = nil
+		resp.ContentType = contentType
+		resp.BodyDeclared = true
+		resp.RawBody = false
+		resp.Stream = true
 	}
 }
 
@@ -363,6 +405,7 @@ func WithRawResponse(status int, contentType string) RouteOpt {
 		resp.ContentType = contentType
 		resp.BodyDeclared = true
 		resp.RawBody = true
+		resp.Stream = false
 	}
 }
 

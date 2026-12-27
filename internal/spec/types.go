@@ -84,6 +84,11 @@ type Response struct {
 	// WithResponse can undo the raw schema and content type (the two
 	// opts replace each other in either order). Not serialized.
 	RawBody bool
+	// Stream records a WithStreamResponse declaration: Schema (and
+	// BodyValue) then describe ONE item of a sequential media type,
+	// not the whole body. Not serialized as such; the emitter renders
+	// it as itemSchema on 3.2 and as an array of items on 3.0/3.1.
+	Stream bool
 	// BodyValue is the original Go value passed to WithResponse. It is
 	// used internally to re-derive component schemas at spec-build
 	// time. It is not serialized into the spec.

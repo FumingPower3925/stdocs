@@ -227,7 +227,10 @@
 // from [FilePart] and [FieldPart] declarations. [WithRawResponse]
 // documents raw responses (CSV, plain text, downloads) as a
 // string-typed body under a given content type in one opt, and
-// [WithFallbackResponse] is the route-scoped counterpart of
+// [WithStreamResponse] documents streamed responses (server-sent
+// events, JSON Lines, NDJSON) by the schema of one item: OpenAPI 3.2
+// gets itemSchema, 3.0.4 and 3.1.2 an array of items that [Mux.Lint]
+// flags as a "stream-approximation". [WithFallbackResponse] is the route-scoped counterpart of
 // [WithDefaultResponse] — built for [Opts] bundles, so codebases
 // with several error-shape eras declare one fallback per era
 // (explicit declarations win, then route fallbacks, then mux
@@ -341,9 +344,10 @@
 //
 // To match that policy, the UI sub-packages disable, by default, the
 // features that cannot work under it — Scalar's "Ask AI" and "Generate
-// MCP" (they call scalar.com) and its external web fonts, and Swagger
-// UI's spec-validator badge (an <img> from validator.swagger.io, which
-// fetches the spec to check it) — so the page has no dead chrome. These
+// MCP" (they call scalar.com) and its third-party "Open in AI" links
+// (hideOpenInAiLinks), and Swagger UI's spec-validator badge (an <img>
+// from validator.swagger.io, which fetches the spec to check it) — so
+// the page has no dead chrome. These
 // are plain defaults that a caller's WithConfiguration overrides
 // key-by-key to re-enable a feature (then relax the CSP, below, so it can
 // reach those services).

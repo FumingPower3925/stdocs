@@ -23,6 +23,8 @@ type Warning struct {
 	//	shadowed-route        registration absent from the document
 	//	name-collision        component renamed with a numeric suffix
 	//	untyped-field         schema field with no type
+	//	stream-approximation  streamed response documented as an array
+	//	                      on 3.0/3.1 (no itemSchema before 3.2)
 	//	exclusive-bounds      3.1/3.2 exclusive bounds vs generators
 	//	nullable-facet-generators
 	//	                      nullable + default/uniqueItems/byte vs
@@ -171,6 +173,14 @@ func (m *Mux) lintRoutes() []Warning {
 		}
 		if !hasError {
 			out = append(out, Warning{Code: "no-error-response", Where: where, Message: "documents no error response (no 4xx/5xx and no default entry); consider WithResponse or a mux-level WithDefaultResponse"})
+		}
+		if m.cfg.Version != OpenAPI32 {
+			for _, key := range sortedKeys(rt.op.Responses) {
+				if resp := rt.op.Responses[key]; resp != nil && resp.Stream {
+					out = append(out, Warning{Code: "stream-approximation", Where: where,
+						Message: "response " + key + " is a stream (" + resp.ContentType + ") documented as an array of items because OpenAPI " + string(m.cfg.Version) + " has no itemSchema; the 3.2.0 document describes it exactly"})
+				}
+			}
 		}
 		if rt.op.Summary == "" {
 			out = append(out, Warning{Code: "no-summary", Where: where, Message: "has no summary; docs portals and generated clients surface it"})
