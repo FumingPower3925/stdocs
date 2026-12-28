@@ -112,7 +112,7 @@ mux := stdocs.New(stdocs.WithTitle("My API"), scalar.WithUI())
 | _(default)_ (built-in, ~10 KB)  | —                                     | —                                          |
 | Scalar                          | `ui/scalar` (~4.9 MB from the CDN)    | `ui/scalaremb` (~4.9 MB in your binary)    |
 | Swagger UI                      | `ui/swaggerui` (~2.0 MB from the CDN) | `ui/swaggeruiemb` (~2.0 MB in your binary) |
-| Redoc                           | `ui/redoc` (~1.1 MB from the CDN)     | `ui/redocemb` (~1.1 MB in your binary)     |
+| Redoc                           | `ui/redoc` (~2.5 MB from the CDN)     | `ui/redocemb` (~2.5 MB in your binary)     |
 | Stoplight                       | `ui/stoplight` (~2.4 MB from the CDN) | `ui/stoplightemb` (~2.4 MB in your binary) |
 
 CDN URLs are pinned to exact versions with sha384 SRI hashes; sub-packages are not linked into your binary unless imported. Embedded setup details: [Docs UIs](https://pkg.go.dev/github.com/FumingPower3925/stdocs#hdr-Docs_UIs).
@@ -125,7 +125,7 @@ mux := stdocs.New(stdocs.WithTitle("My API"), scalar.WithUI(
 ))
 ```
 
-The map is the UI's own configuration: a JSON object for Scalar, Swagger UI, and Redoc, and `<elements-api>` element attributes for Stoplight (which has no JSON-config object). Each sub-package's `WithConfiguration` documents the keys it accepts and links the upstream reference.
+The map is the UI's own configuration: a JSON object for Scalar, Swagger UI, and Redoc 3, and `<elements-api>` element attributes for Stoplight (which has no JSON-config object). Each sub-package's `WithConfiguration` documents the keys it accepts and links the upstream reference. Redoc 3 is themed with CSS custom properties instead of a `theme` object: `redoc.WithCSSVariables(map[string]string{"--bg-color": "#fafafa"})` (also in `redocemb`); its anonymous telemetry is off by default. Upgrading from Redoc 2: see [MIGRATING.md](MIGRATING.md#upgrading-the-redoc-ui-from-redoc-2-to-redoc-3).
 
 To match the strict default CSP, the UIs disable the features that can't work under it out of the box — Scalar's "Ask AI" / "Generate MCP" and its "Open in" links to third-party AI services, and Swagger UI's spec-validator badge — so there's no dead chrome. They're plain defaults: `WithConfiguration` overrides them at the top level (e.g. `{"agent": {"disabled": false}}` re-enables Scalar's "Ask AI" — a nested object replaces the default whole, so re-state any sub-key you want to keep), and you relax the CSP itself with `WithCSP` or `WithDocsSecurityHeaders(false)`.
 

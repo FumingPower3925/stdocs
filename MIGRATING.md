@@ -179,3 +179,91 @@ era's shape.
 `Lint` gate (allow-listing accepted findings by `Warning.Code`)
 turns the retrofit's documentation debt into a visible, reviewable
 list instead of silent rot.
+
+## Upgrading the Redoc UI from Redoc 2 to Redoc 3
+
+`ui/redoc` and `ui/redocemb` now ship Redoc 3 (3.4.2) instead of Redoc
+2.5.4. The Go entry points are unchanged (`redoc.WithUI()`,
+`redocemb.WithUI()`, `WithConfiguration`, `AssetHandler`), but Redoc 3
+changed how it is loaded, themed and configured, and three things need
+your attention.
+
+**Theming: the `theme` option is gone, use CSS variables.** Redoc 3 no
+longer reads the Redoc 2 `theme` object (colors, typography, sidebar,
+...). It is themed with CSS custom properties, so
+`WithConfiguration(map[string]any{"theme": ...})` now **panics at
+startup** with a message pointing at `WithCSSVariables`, rather than being
+silently ignored. Replace it with the new `WithCSSVariables`, available in both
+packages:
+
+```go
+// Redoc 2
+redoc.WithUI(redoc.WithConfiguration(map[string]any{
+    "theme": map[string]any{"colors": map[string]any{"primary": map[string]any{"main": "#7c3aed"}}},
+}))
+
+// Redoc 3
+redoc.WithUI(redoc.WithCSSVariables(map[string]string{
+    "--text-color-primary": "#1a1a2e",
+    "--bg-color":           "#fafafa",
+}))
+```
+
+The names are Redoc's own custom properties (see the [Redoc CSS
+variables reference](https://redocly.com/docs/platform/branding/css-variables)),
+and there is no one-to-one translation of the old `theme` tree. Names
+must start with `--` and contain only letters, digits, `-` and `_`;
+values must be non-empty and free of control characters and `; { } < >`
+and backslash — anything else panics. The variables are set on the page's
+root element through the CSSOM, so they need no CSP relaxation. Other
+`WithConfiguration` options keep working (`hideDownloadButton`,
+`disableSearch`, `expandResponses`, `sortPropsAlphabetically`, ...);
+check the [Redoc 3 options](https://redocly.com/docs/redoc/config) for
+any you rely on.
+
+**Telemetry is off by default.** Redoc 3 sends anonymous usage data to
+`otel.cloud.redocly.com` unless told not to. stdocs sets
+`disableTelemetry: true` so the page keeps making no third-party
+connection (the CSP's `connect-src 'self'` would block it anyway and
+log errors). It is a plain default: `WithConfiguration(map[string]any{
+"disableTelemetry": false})` re-enables it, and you must then also allow
+that host with `stdocs.WithCSP`.
+
+**Loading and CSP: one ES module.** Redoc 3 is a single self-contained
+ES module (`redoc.standalone.js`, ~2.5 MB, which carries its own styles)
+instead of a classic script that defined a global `Redoc`.
+
+- `ui/redoc` declares the pinned jsDelivr URL in an inline
+  `<script type="importmap">` whose `"integrity"` table carries the sha384
+  SRI hash, and an inline `<script type="module">` does
+  `import { init } from "redoc"` through that map, so every fetch of the
+  module is verified and the browser only runs bytes matching the pin. (A
+  `<link rel="modulepreload" integrity=...>` alone verifies only the
+  preload fetch, so it is kept just as a hint.) Browsers without
+  import-map integrity support load the module unverified, as they would
+  any script without SRI.
+- `ui/redocemb` serves the module from `_assets/redoc.standalone.js`
+  (relative, so it works under any `WithDocsPrefix` or reverse-proxy
+  prefix) with an explicit `Content-Type: text/javascript; charset=utf-8`
+  and `X-Content-Type-Options: nosniff`, independent of the host's MIME
+  table. The embedded bundle grows from ~1.1 MB to ~2.5 MB in your binary.
+- The default CSP is rewritten for it: browsers enforce `script-src` on
+  the import map, so for `ui/redoc` both the import map and the inline
+  module initializer are pinned by `sha256` (the import map's hash is
+  computed from its text when the package initialises, so a version bump
+  cannot leave it stale), `style-src` no longer names jsDelivr (Redoc's
+  CSS is inside the module), `worker-src blob:` is dropped (Redoc 3 uses
+  no Web Worker), and `style-src` still has `'unsafe-inline'` because
+  Redoc 3 injects `<style>` elements at runtime. `script-src` has no
+  `'unsafe-inline'` or `'unsafe-eval'`. If you replaced the policy with
+  `stdocs.WithCSP`, copy the hashes from the new default (or recompute
+  them) and remove `worker-src blob:` if you added it only for Redoc.
+- The "API docs by" attribution logo is fetched by Redoc 3 from
+  `cdn.redoc.ly`. The default CSP does not allow it, so the browser logs
+  one blocked image request and Redoc hides the logo (the label stays).
+  Allow `img-src https://cdn.redoc.ly` via `WithCSP` if you want it.
+
+**Page layout.** Redoc 3 has a new UI. In the default three-panel layout
+a tag's operations render once its sidebar section is open (deep link
+`/docs/#/<tag>`), not all at once. Custom code that scraped the Redoc 2
+DOM or called the `Redoc` global will need updating.

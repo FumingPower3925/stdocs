@@ -5,16 +5,19 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"io/fs"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"path"
 	"path/filepath"
 	"testing"
 )
 
 // redocJSHash is the sha384 hash of the vendored
 // assets/redoc.standalone.js, verified byte-identical to
-// bundles/redoc.standalone.js in the redoc@2.5.4 npm tarball (and
+// bundles/redoc.standalone.js in the redoc@3.4.2 npm tarball (and
 // to the pinned jsDelivr URL). It matches redocSRIHash in ui/redoc.
-const redocJSHash = "sha384-w447zOpYfw/1Tv/5AK9NfHTlQIqE3RVR6KY62jCyy9zNDgO64cMwGGP1Fj0zJVf5"
+const redocJSHash = "sha384-1KVnbECiaS0hgly5W5c0WSz8Lhq3/yfC25R+7iZeq6PMvSFVubjVkWUwkvkYGMzZ"
 
 func sri384(data []byte) string {
 	sum := sha512.Sum384(data)
@@ -49,5 +52,28 @@ func TestNPMManifestParity(t *testing.T) {
 	}
 	if got := manifest.DevDependencies["redoc"]; got != redocVersion {
 		t.Errorf("package.json pins redoc %q but ui/redocemb pins %q; a Dependabot bump requires updating the Go version constant, the SRI hashes, and the vendored bundle", got, redocVersion)
+	}
+}
+
+// TestEmbeddedAssetsAreAllServedWithExplicitTypes guards against a
+// future bundle sync adding a file (chunk, stylesheet) whose type is
+// left to the host's MIME table.
+func TestEmbeddedAssetsAreAllServedWithExplicitTypes(t *testing.T) {
+	entries, err := fs.ReadDir(assetsSubFS, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := AssetHandler()
+	for _, e := range entries {
+		rr := httptest.NewRecorder()
+		handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/"+e.Name(), nil))
+		want, ok := contentTypes[path.Ext(e.Name())]
+		if !ok {
+			t.Errorf("assets/%s has no explicit content type in contentTypes", e.Name())
+			continue
+		}
+		if got := rr.Header().Get("Content-Type"); rr.Code != 200 || got != want {
+			t.Errorf("GET /%s = %d %q, want 200 %q", e.Name(), rr.Code, got, want)
+		}
 	}
 }

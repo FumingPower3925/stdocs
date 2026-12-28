@@ -58,18 +58,36 @@ type bundle struct {
 	// files maps a path inside the tarball (without the "package/"
 	// prefix) to the file name under ui/<dir>emb/assets.
 	files []asset
+	// guard, when set, makes the tool fail loudly if a release ships
+	// loadable files this tool does not know about (see layoutGuard).
+	guard *layoutGuard
+}
+
+// layoutGuard pins the loadable-file layout of a tarball directory.
+// Redoc 3's standalone bundle is one self-contained ES module; if a
+// future release splits it into chunks or adds fonts or stylesheets, the
+// vendored copy and the CSP would silently be incomplete. So every
+// script, stylesheet, font or wasm file under dir must be in known, and a
+// new one is an error telling the maintainer to teach the tool (and
+// ui/<dir>emb) about it.
+type layoutGuard struct {
+	dir   string
+	known []string
 }
 
 type asset struct{ src, dst string }
 
 var bundles = []bundle{
-	{"@scalar/api-reference", "scalar", []asset{{"dist/browser/standalone.js", "standalone.js"}}},
-	{"@stoplight/elements", "stoplight", []asset{
+	{pkg: "@scalar/api-reference", dir: "scalar", files: []asset{{"dist/browser/standalone.js", "standalone.js"}}},
+	{pkg: "@stoplight/elements", dir: "stoplight", files: []asset{
 		{"web-components.min.js", "web-components.min.js"},
 		{"styles.min.css", "styles.min.css"},
 	}},
-	{"redoc", "redoc", []asset{{"bundles/redoc.standalone.js", "redoc.standalone.js"}}},
-	{"swagger-ui-dist", "swaggerui", []asset{
+	{pkg: "redoc", dir: "redoc", files: []asset{{"bundles/redoc.standalone.js", "redoc.standalone.js"}},
+		// redoc.js is the npm library entry (needs a bundler), never loaded
+		// by the docs page; redoc.standalone.js is the whole page runtime.
+		guard: &layoutGuard{dir: "bundles", known: []string{"redoc.js", "redoc.standalone.js"}}},
+	{pkg: "swagger-ui-dist", dir: "swaggerui", files: []asset{
 		{"swagger-ui-bundle.js", "swagger-ui-bundle.js"},
 		{"swagger-ui.css", "swagger-ui.css"},
 	}},
@@ -248,6 +266,11 @@ func download(ctx context.Context, cfg config, b bundle, v string) (map[string][
 	if err = verifyIntegrity(tgz, integrity); err != nil {
 		return nil, err
 	}
+	if b.guard != nil {
+		if err = checkLayout(tgz, *b.guard, b.dir); err != nil {
+			return nil, err
+		}
+	}
 	want := make([]string, len(b.files))
 	for i, a := range b.files {
 		want[i] = a.src
@@ -418,6 +441,45 @@ func extract(tgz []byte, names []string) (map[string][]byte, error) {
 		}
 	}
 	return got, nil
+}
+
+// loadableExt are the extensions of files a browser can load as part of
+// a page: scripts, stylesheets, fonts and wasm.
+var loadableExt = map[string]bool{
+	".js": true, ".mjs": true, ".cjs": true, ".css": true,
+	".woff": true, ".woff2": true, ".ttf": true, ".otf": true, ".wasm": true,
+}
+
+// checkLayout fails when the tarball has a loadable file under g.dir
+// that is not in g.known (see layoutGuard); uiName names the ui/<uiName>emb
+// package the error points at. Nothing is extracted.
+func checkLayout(tgz []byte, g layoutGuard, uiName string) error {
+	zr, err := gzip.NewReader(bytes.NewReader(tgz))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = zr.Close() }()
+	known := map[string]bool{}
+	for _, k := range g.known {
+		known[g.dir+"/"+k] = true
+	}
+	tr := tar.NewReader(io.LimitReader(zr, maxTarball))
+	for {
+		h, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		name, ok := strings.CutPrefix(path.Clean(h.Name), "package/")
+		if !ok || !strings.HasPrefix(name, g.dir+"/") || h.Typeflag == tar.TypeDir {
+			continue
+		}
+		if loadableExt[strings.ToLower(path.Ext(name))] && !known[name] {
+			return fmt.Errorf("package/%s is a loadable file this tool does not know about: the package layout changed (chunks, fonts or styles?); update cmd/sync-ui-bundles, the ui/%semb embedded assets and the CSP before bumping", name, uiName)
+		}
+	}
 }
 
 var versionConst = regexp.MustCompile(`(?m)^const \w*[vV]ersion = "([^"]+)"`)

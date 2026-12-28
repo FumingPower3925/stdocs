@@ -42,7 +42,8 @@ func inlineBlocks(html []byte, tag string) [][]byte {
 			}
 			if bytes.Contains(openTag, []byte("type=")) &&
 				!bytes.Contains(openTag, []byte("text/javascript")) &&
-				!bytes.Contains(openTag, []byte("module")) {
+				!bytes.Contains(openTag, []byte("module")) &&
+				!bytes.Contains(openTag, []byte("importmap")) {
 				continue // data block (e.g. application/json) — not executed
 			}
 		}

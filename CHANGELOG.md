@@ -7,7 +7,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- `redoc.WithCSSVariables` and `redocemb.WithCSSVariables` theme Redoc 3
+  with validated CSS custom properties (names `--` plus letters, digits,
+  `-`, `_`; values without control characters or `; { } < >` and
+  backslash; invalid input panics). The initializer sets them through the
+  CSSOM, so no CSP relaxation is needed.
+- `cmd/sync-ui-bundles` fails loudly if a Redoc release ships loadable
+  files (chunks, stylesheets, fonts) beyond the known `bundles/redoc.js`
+  and `bundles/redoc.standalone.js`, instead of vendoring an incomplete
+  UI.
+
+### Changed
+
+- **Breaking:** `ui/redoc` and `ui/redocemb` now ship Redoc 3.4.2 (was
+  2.5.4). Redoc 3 is one self-contained ES module: the CDN page declares
+  its sha384 `integrity` in an inline import map and imports the module
+  through it from an inline `<script type="module">`, so every fetch of
+  the module is verified (a `modulepreload` link's `integrity` alone
+  covers only the preload fetch, and a no-store CDN response could
+  otherwise be re-fetched and run unverified); the embedded page imports
+  `./_assets/redoc.standalone.js`, so both work under any docs prefix or
+  reverse-proxy path. The embedded bundle grows from ~1.1 MB to ~2.5 MB.
+  See MIGRATING.md ("Upgrading the Redoc UI from Redoc 2 to Redoc 3").
+- **Breaking:** Redoc 3 no longer reads the Redoc 2 `theme` option, so
+  `redoc.WithConfiguration` and `redocemb.WithConfiguration` panic on a
+  `theme` key instead of silently ignoring it; use `WithCSSVariables`.
+  They also panic on a `cssVariables` key, which is reserved for the
+  validated `WithCSSVariables` (an unvalidated carrier would reach the
+  page's `style.setProperty`).
+- Redoc's anonymous telemetry (`otel.cloud.redocly.com`) is disabled by
+  default (`disableTelemetry: true`; a caller's `WithConfiguration`
+  overrides it), so the page keeps making no third-party connection.
+- The Redoc CSP no longer allows `worker-src blob:` (Redoc 3 uses no Web
+  Worker) and pins the inline import map (hash computed at package
+  initialisation) and the inline module initializer by hash, as browsers
+  enforce `script-src` on import maps; `style-src` no longer names
+  jsDelivr (Redoc's CSS ships inside the module) but keeps `'unsafe-inline'` because Redoc 3 injects styles at
+  runtime, and `script-src` still has no `'unsafe-inline'`. The
+  `cdn.redoc.ly` "API docs by" logo stays blocked.
+- `redocemb`'s `AssetHandler` serves `.js`, `.mjs` and `.css` with
+  explicit `text/javascript; charset=utf-8` / `text/css; charset=utf-8`
+  types (browsers refuse module scripts otherwise) and
+  `X-Content-Type-Options: nosniff`, independent of the host's MIME table.
 
 ## [0.9.6] - 2026-12-27
 
