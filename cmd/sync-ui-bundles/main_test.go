@@ -415,3 +415,38 @@ func TestWriteFileAtomic(t *testing.T) {
 		t.Errorf("temp files left behind: %v", m)
 	}
 }
+
+func TestCheckLayout(t *testing.T) {
+	g := layoutGuard{dir: "bundles", known: []string{"redoc.js", "redoc.standalone.js"}}
+	ok := makeTarball(t, map[string]string{
+		"package/bundles/redoc.js":            "a",
+		"package/bundles/redoc.standalone.js": "b",
+		"package/bundles/redoc.d.ts":          "types",
+		"package/bundles/redoc.js.map":        "map",
+		"package/other/chunk.js":              "outside the guarded dir",
+	})
+	if err := checkLayout(ok, g, "redoc"); err != nil {
+		t.Fatalf("known layout rejected: %v", err)
+	}
+	for _, extra := range []string{"bundles/chunk-abc.js", "bundles/redoc.css", "bundles/fonts/x.woff2", "bundles/worker.mjs"} {
+		bad := makeTarball(t, map[string]string{
+			"package/bundles/redoc.standalone.js": "b",
+			"package/" + extra:                    "x",
+		})
+		if err := checkLayout(bad, g, "redoc"); err == nil || !strings.Contains(err.Error(), extra) || !strings.Contains(err.Error(), "ui/redocemb embedded assets") || strings.Contains(err.Error(), "ui/bundles") {
+			t.Errorf("new loadable file %s: err = %v, want a layout error naming it", extra, err)
+		}
+	}
+}
+
+func TestRedocBundleIsGuarded(t *testing.T) {
+	for _, b := range bundles {
+		if b.pkg == "redoc" {
+			if b.guard == nil || len(b.files) != 1 || b.files[0].src != "bundles/redoc.standalone.js" {
+				t.Errorf("redoc bundle = %+v, want the single standalone ES module behind a layout guard", b)
+			}
+			return
+		}
+	}
+	t.Error("no redoc bundle")
+}

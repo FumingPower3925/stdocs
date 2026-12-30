@@ -53,7 +53,8 @@ func execInlineScripts(html []byte) [][]byte {
 		}
 		if bytes.Contains(openTag, []byte("type=")) &&
 			!bytes.Contains(openTag, []byte("text/javascript")) &&
-			!bytes.Contains(openTag, []byte("module")) {
+			!bytes.Contains(openTag, []byte("module")) &&
+			!bytes.Contains(openTag, []byte("importmap")) {
 			continue
 		}
 		if len(content) > 0 {

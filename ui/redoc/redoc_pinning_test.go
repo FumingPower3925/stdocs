@@ -1,6 +1,8 @@
 package redoc
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -13,18 +15,43 @@ import (
 // CDN version. Bumping the version requires also updating the
 // SRI hash in redoc.go.
 func TestPinnedVersion(t *testing.T) {
-	if redocVersion != "2.5.4" {
-		t.Errorf("redocVersion = %q, want 2.5.4 (re-run SRI hash update)", redocVersion)
+	if redocVersion != "3.4.2" {
+		t.Errorf("redocVersion = %q, want 3.4.2 (re-run SRI hash update)", redocVersion)
 	}
 	wantURL := fmt.Sprintf("https://cdn.jsdelivr.net/npm/redoc@%s/bundles/redoc.standalone.js", redocVersion)
-	if !strings.Contains(redocHTML, `src="`+wantURL+`"`) {
-		t.Errorf("redocHTML must reference the pinned URL %s", wantURL)
+	// Redoc 3 is an ES module. Its SRI pin lives in an import map, which
+	// makes the browser verify every fetch of the module (a preload
+	// link's integrity alone covers only the preload fetch); the page
+	// imports it through the map's "redoc" specifier.
+	wantMap := `<script type="importmap">{"imports":{"redoc":"` + wantURL + `"},"integrity":{"` + wantURL + `":"` + redocSRIHash + `"}}</script>`
+	if !strings.Contains(redocHTML, wantMap) {
+		t.Errorf("redocHTML must contain the import map %s", wantMap)
 	}
-	if !strings.Contains(redocHTML, `integrity="`+redocSRIHash+`"`) {
-		t.Errorf("redocHTML is missing the integrity hash %s", redocSRIHash)
+	if strings.Index(redocHTML, `type="importmap"`) > strings.Index(redocHTML, "modulepreload") {
+		t.Error("the import map must precede the modulepreload link and every module script")
 	}
-	if !strings.Contains(redocHTML, `crossorigin="anonymous"`) {
-		t.Errorf(`redocHTML must set crossorigin="anonymous" alongside integrity`)
+	link := `<link rel="modulepreload" href="` + wantURL + `" integrity="` + redocSRIHash + `" crossorigin="anonymous">`
+	if !strings.Contains(redocHTML, link) {
+		t.Errorf("redocHTML must contain %s", link)
+	}
+	if !strings.Contains(redocHTML, `import { init } from "redoc";`) || strings.Contains(redocHTML, "import(") {
+		t.Errorf("redocHTML must statically import the import-map specifier \"redoc\", never a bare dynamic import")
+	}
+	// The module initializer is pinned by hash in cspPolicy, so it must
+	// not mention the version or the CDN: a bump would change the hash,
+	// which cmd/sync-ui-bundles does not rewrite. Only the import map
+	// (hash computed at init) and the preload link carry them.
+	if strings.Count(redocHTML, "cdn.jsdelivr.net") != 3 || strings.Count(redocHTML, redocVersion) != 3 {
+		t.Errorf("redocHTML must mention the CDN URL and version only in the import map (twice) and the preload link")
+	}
+	// Browsers enforce script-src on the import map: its hash must be in
+	// the policy, computed from the very text the page embeds.
+	sum := sha256.Sum256([]byte(importMap))
+	if want := "'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"; !strings.Contains(cspPolicy, want) {
+		t.Errorf("cspPolicy lacks the import map hash %s: %s", want, cspPolicy)
+	}
+	if strings.Contains(cspPolicy, "style-src https://") {
+		t.Errorf("Redoc 3 bundles its styles, so style-src needs no CDN host: %s", cspPolicy)
 	}
 }
 

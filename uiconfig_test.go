@@ -56,14 +56,14 @@ func uiConfigCases() []struct {
 		withConfig  stdocs.Option
 		without     stdocs.Option
 		marker      string
-		hasDefaults bool // Scalar/Swagger ship CSP-safe defaults, so the carrier is always present
+		hasDefaults bool // Scalar/Swagger/Redoc ship CSP-safe defaults, so the carrier is always present
 	}{
 		{"scalar", scalar.WithUI(scalar.WithConfiguration(cfgScalar)), scalar.WithUI(), "data-configuration=", true},
 		{"scalaremb", scalaremb.WithUI(scalaremb.WithConfiguration(cfgScalar)), scalaremb.WithUI(), "data-configuration=", true},
 		{"swaggerui", swaggerui.WithUI(swaggerui.WithConfiguration(cfgSwagger)), swaggerui.WithUI(), `id="swagger-config"`, true},
 		{"swaggeruiemb", swaggeruiemb.WithUI(swaggeruiemb.WithConfiguration(cfgSwagger)), swaggeruiemb.WithUI(), `id="swagger-config"`, true},
-		{"redoc", redoc.WithUI(redoc.WithConfiguration(cfgRedoc)), redoc.WithUI(), `id="redoc-config"`, false},
-		{"redocemb", redocemb.WithUI(redocemb.WithConfiguration(cfgRedoc)), redocemb.WithUI(), `id="redoc-config"`, false},
+		{"redoc", redoc.WithUI(redoc.WithConfiguration(cfgRedoc)), redoc.WithUI(), `id="redoc-config"`, true},
+		{"redocemb", redocemb.WithUI(redocemb.WithConfiguration(cfgRedoc)), redocemb.WithUI(), `id="redoc-config"`, true},
 		{"stoplight", stoplight.WithUI(stoplight.WithConfiguration(cfgStoplight)), stoplight.WithUI(), `hideTryItPanel="true"`, false},
 		{"stoplightemb", stoplightemb.WithUI(stoplightemb.WithConfiguration(cfgStoplight)), stoplightemb.WithUI(), `hideTryItPanel="true"`, false},
 	}
@@ -135,11 +135,12 @@ func TestUICSPSafeDefaults(t *testing.T) {
 		t.Errorf("override validatorUrl = %v", c4.UIConfig["validatorUrl"])
 	}
 
-	// Redoc has no defaults: nil config when none supplied.
+	// Redoc 3: telemetry (otel.cloud.redocly.com, blocked by the CSP)
+	// defaulted off, overridable.
 	var c5 stdocs.Config
 	redoc.WithUI()(&c5)
-	if c5.UIConfig != nil {
-		t.Errorf("redoc no-config UIConfig = %v, want nil", c5.UIConfig)
+	if c5.UIConfig["disableTelemetry"] != true || len(c5.UIConfig) != 1 {
+		t.Errorf("redoc default UIConfig = %v, want only disableTelemetry=true", c5.UIConfig)
 	}
 }
 
@@ -167,16 +168,22 @@ func TestScalarConfigRoundTrip(t *testing.T) {
 	}
 }
 
-// TestRedocBaselineUsesInit documents the one intentional baseline
-// change: Redoc now boots via Redoc.init rather than the <redoc spec-url>
-// auto-mount element, even with no config.
-func TestRedocBaselineUsesInit(t *testing.T) {
-	page := renderDocsPage(t, redoc.WithUI())
-	if !strings.Contains(page, "Redoc.init(") {
-		t.Error("Redoc page should boot via Redoc.init(")
-	}
-	if strings.Contains(page, "<redoc spec-url") {
-		t.Error("Redoc page should no longer use the <redoc spec-url> auto-mount element")
+// TestRedocBaselineUsesESModule documents that Redoc 3 boots through
+// the ES module's init export (a module script), not the Redoc 2 global
+// Redoc.init or the <redoc spec-url> auto-mount element, even with no
+// config.
+func TestRedocBaselineUsesESModule(t *testing.T) {
+	for name, opt := range map[string]stdocs.Option{"redoc": redoc.WithUI(), "redocemb": redocemb.WithUI()} {
+		page := renderDocsPage(t, opt)
+		if !strings.Contains(page, `<script type="module">`) || !strings.Contains(page, "init('openapi.json'") {
+			t.Errorf("%s page should boot through the module's init export", name)
+		}
+		if strings.Contains(page, "Redoc.init(") {
+			t.Errorf("%s page must not use the Redoc 2 global Redoc.init", name)
+		}
+		if strings.Contains(page, "<redoc spec-url") {
+			t.Errorf("%s page should not use the <redoc spec-url> auto-mount element", name)
+		}
 	}
 }
 

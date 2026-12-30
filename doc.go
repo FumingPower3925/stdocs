@@ -321,10 +321,20 @@
 //
 // The map's meaning is the UI's own: a JSON configuration object for
 // Scalar, Swagger UI, and Redoc (Scalar's data-configuration, Swagger's
-// SwaggerUIBundle options, Redoc's Redoc.init options), and a set of
+// SwaggerUIBundle options, Redoc 3's init options), and a set of
 // <elements-api> element attributes for Stoplight. stdocs always owns the
 // spec URL and mount point; see each sub-package's WithConfiguration for
 // the keys it accepts and a link to the upstream reference.
+//
+// Redoc 3 is themed with CSS custom properties rather than the Redoc 2
+// "theme" option (WithConfiguration rejects that key with a panic).
+// Pass redoc.WithCSSVariables (or redocemb.WithCSSVariables) a map of
+// "--name": "value" pairs, applied to the page's root element without
+// any CSP relaxation:
+//
+//	mux := stdocs.New(redoc.WithUI(
+//	    redoc.WithCSSVariables(map[string]string{"--bg-color": "#fafafa"}),
+//	))
 //
 // # Security headers
 //
@@ -338,7 +348,7 @@
 // only same-origin framing, and do not permit any third-party
 // connection, so the page never phones home (the embedded UIs are fully
 // self-contained). Swagger UI and Redoc boot from a small inline
-// initializer pinned by a sha256 hash; any UI configuration passed via
+// initializer (a module script for Redoc 3) pinned by a sha256 hash; any UI configuration passed via
 // WithConfiguration travels in a non-executable data block, so it never
 // affects that hash.
 //
@@ -346,7 +356,8 @@
 // features that cannot work under it — Scalar's "Ask AI" and "Generate
 // MCP" (they call scalar.com) and its third-party "Open in AI" links
 // (hideOpenInAiLinks), and Swagger UI's spec-validator badge (an <img>
-// from validator.swagger.io, which fetches the spec to check it) — so
+// from validator.swagger.io, which fetches the spec to check it), and Redoc 3's
+// anonymous usage telemetry (disableTelemetry) — so
 // the page has no dead chrome. These
 // are plain defaults that a caller's WithConfiguration overrides
 // key-by-key to re-enable a feature (then relax the CSP, below, so it can
