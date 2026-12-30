@@ -8,6 +8,6 @@
     "@stoplight/elements": "9.0.30",
     "redoc": "3.4.2",
     "swagger-ui-dist": "5.36.0",
-    "typescript": "7.0.2"
+    "typescript": "7.1.2"
   }
 }
