@@ -15,13 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   backslash; invalid input panics). The initializer sets them through the
   CSSOM, so no CSP relaxation is needed.
 - `cmd/sync-ui-bundles` fails loudly if a Redoc release ships loadable
-  files (chunks, stylesheets, fonts) beyond the known `bundles/redoc.js`
-  and `bundles/redoc.standalone.js`, instead of vendoring an incomplete
+  files (chunks, stylesheets, fonts) beyond the known `bundles/redoc.js`,
+  `bundles/redoc.standalone.js`, `bundles/redoc.standalone.min.js` and
+  `bundles/redoc.standalone.module.js`, instead of vendoring an incomplete
   UI.
 
 ### Changed
 
-- **Breaking:** `ui/redoc` and `ui/redocemb` now ship Redoc 3.4.2 (was
+- **Breaking:** `ui/redoc` and `ui/redocemb` now ship Redoc 3.5.0 (was
   2.5.4). Redoc 3 is one self-contained ES module: the CDN page declares
   its sha384 `integrity` in an inline import map and imports the module
   through it from an inline `<script type="module">`, so every fetch of
@@ -37,6 +38,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   They also panic on a `cssVariables` key, which is reserved for the
   validated `WithCSSVariables` (an unvalidated carrier would reach the
   page's `style.setProperty`).
+- Redoc 3.5.0 moved the ES module to `bundles/redoc.standalone.module.js`
+  (`redoc.standalone.js` is a classic script again); `ui/redoc` pins and
+  imports the module file, `ui/redocemb` still serves it as
+  `_assets/redoc.standalone.js`, and `cmd/sync-ui-bundles` extracts it
+  from the new layout.
+- The `WithResponseContentType` panic on an invalid stream media type no
+  longer has a stray colon before "requires".
 - Redoc's anonymous telemetry (`otel.cloud.redocly.com`) is disabled by
   default (`disableTelemetry: true`; a caller's `WithConfiguration`
   overrides it), so the page keeps making no third-party connection.

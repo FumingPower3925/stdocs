@@ -64,7 +64,7 @@ type bundle struct {
 }
 
 // layoutGuard pins the loadable-file layout of a tarball directory.
-// Redoc 3's standalone bundle is one self-contained ES module; if a
+// Redoc 3's standalone ES module is one self-contained file; if a
 // future release splits it into chunks or adds fonts or stylesheets, the
 // vendored copy and the CSP would silently be incomplete. So every
 // script, stylesheet, font or wasm file under dir must be in known, and a
@@ -83,10 +83,15 @@ var bundles = []bundle{
 		{"web-components.min.js", "web-components.min.js"},
 		{"styles.min.css", "styles.min.css"},
 	}},
-	{pkg: "redoc", dir: "redoc", files: []asset{{"bundles/redoc.standalone.js", "redoc.standalone.js"}},
-		// redoc.js is the npm library entry (needs a bundler), never loaded
-		// by the docs page; redoc.standalone.js is the whole page runtime.
-		guard: &layoutGuard{dir: "bundles", known: []string{"redoc.js", "redoc.standalone.js"}}},
+	{pkg: "redoc", dir: "redoc", files: []asset{{"bundles/redoc.standalone.module.js", "redoc.standalone.js"}},
+		// Since 3.5.0, redoc.standalone.js (and its twin redoc.standalone.min.js)
+		// is a classic IIFE that sets a Redoc global; the ES module the docs
+		// page imports is redoc.standalone.module.js, vendored under the
+		// historical asset name redoc.standalone.js. redoc.js is the npm
+		// library entry (needs a bundler), never loaded by the docs page.
+		guard: &layoutGuard{dir: "bundles", known: []string{
+			"redoc.js", "redoc.standalone.js", "redoc.standalone.min.js", "redoc.standalone.module.js",
+		}}},
 	{pkg: "swagger-ui-dist", dir: "swaggerui", files: []asset{
 		{"swagger-ui-bundle.js", "swagger-ui-bundle.js"},
 		{"swagger-ui.css", "swagger-ui.css"},

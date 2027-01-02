@@ -51,8 +51,8 @@ func TestRedoc_ESModulePage(t *testing.T) {
 	mux.Docs().ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/docs/", nil))
 	body := rr.Body.String()
 	for _, want := range []string{
-		`<script type="importmap">{"imports":{"redoc":"https://cdn.jsdelivr.net/npm/redoc@3.4.2/bundles/redoc.standalone.js"},"integrity":{"https://cdn.jsdelivr.net/npm/redoc@3.4.2/bundles/redoc.standalone.js":"sha384-`,
-		`<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/redoc@3.4.2/bundles/redoc.standalone.js" integrity="sha384-`,
+		`<script type="importmap">{"imports":{"redoc":"https://cdn.jsdelivr.net/npm/redoc@3.5.0/bundles/redoc.standalone.module.js"},"integrity":{"https://cdn.jsdelivr.net/npm/redoc@3.5.0/bundles/redoc.standalone.module.js":"sha384-`,
+		`<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/redoc@3.5.0/bundles/redoc.standalone.module.js" integrity="sha384-`,
 		`crossorigin="anonymous">`,
 		`<script type="module">`,
 		`"cssVariables":{"--bg-color":"#fafafa"}`,

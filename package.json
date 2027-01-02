@@ -6,7 +6,7 @@
   "devDependencies": {
     "@scalar/api-reference": "1.89.0",
     "@stoplight/elements": "9.0.30",
-    "redoc": "3.4.2",
+    "redoc": "3.5.0",
     "swagger-ui-dist": "5.36.0",
     "typescript": "7.1.2"
   }

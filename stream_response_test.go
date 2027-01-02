@@ -196,3 +196,24 @@ func TestDefaultUIReadsItemSchema(t *testing.T) {
 		t.Error("default UI must fall back to itemSchema for 3.2 stream bodies")
 	}
 }
+
+func TestStreamResponseBeatsFallbackResponse(t *testing.T) {
+	m := New(WithTitle("T"), WithVersion(OpenAPI32))
+	m.HandleFunc("GET /events", noop,
+		WithStreamResponse(200, "text/event-stream", streamEvent{}),
+		WithFallbackResponse(200, map[string]string{}),
+		WithFallbackResponse(500, streamEvent{}),
+	)
+	b, err := m.JSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := jx(t, b)
+	ok := jget(t, doc, "paths", "/events", "get", "responses", "200", "content").(map[string]any)
+	if len(ok) != 1 || ok["text/event-stream"] == nil {
+		t.Errorf("200 content = %v, want only the declared text/event-stream stream", ok)
+	}
+	if jget(t, doc, "paths", "/events", "get", "responses", "500", "content", "application/json") == nil {
+		t.Error("500 fallback missing")
+	}
+}

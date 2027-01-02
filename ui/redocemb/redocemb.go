@@ -6,7 +6,7 @@
 // bundle in your binary so the docs UI works without an internet
 // connection.
 //
-// The vendored bundle is pinned to redoc@3.4.2 and its sha384 SRI
+// The vendored bundle is pinned to redoc@3.5.0 and its sha384 SRI
 // hash is set in the sibling ui/redoc package. Redoc 3 is a single ES
 // module that carries its own styles, so the embedded asset set is that
 // one file, served as text/javascript whatever the host's MIME table
@@ -56,12 +56,12 @@ import (
 // `go generate` cannot run inside the module cache anyway). Bumping
 // the version requires updating redocVersion, the URL below, the
 // SRI hash in ui/redoc, and the hash pin in the tests.
-//go:generate bash -c "curl -fsSL https://cdn.jsdelivr.net/npm/redoc@3.4.2/bundles/redoc.standalone.js -o assets/redoc.standalone.js"
+//go:generate bash -c "curl -fsSL https://cdn.jsdelivr.net/npm/redoc@3.5.0/bundles/redoc.standalone.module.js -o assets/redoc.standalone.js"
 
 // redocVersion is the version of redoc vendored under assets/. It
 // must match the devDependencies entry in the repo-root
 // package.json.
-const redocVersion = "3.4.2"
+const redocVersion = "3.5.0"
 
 //go:embed assets/*
 var assetsFS embed.FS

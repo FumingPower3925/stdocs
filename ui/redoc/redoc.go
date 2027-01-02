@@ -14,11 +14,11 @@
 //	mux.Mount()
 //
 // This sub-package adds the Redoc HTML to the docs handler. Redoc 3 is a
-// single ES module (redoc.standalone.js) that carries its own styles and
+// single ES module (redoc.standalone.module.js) that carries its own styles and
 // is loaded from cdn.jsdelivr.net at page load time, so an internet
 // connection is required.
 //
-// The CDN URL is pinned to a specific version (3.4.2). The module is
+// The CDN URL is pinned to a specific version (3.5.0). The module is
 // declared in an inline import map whose "integrity" table carries the
 // sha384 hash (the preload link repeats it with crossorigin="anonymous"),
 // and the inline initializer imports the module through that map, so every
@@ -46,14 +46,14 @@ import (
 // redocVersion is the version of redoc this package is pinned to.
 // Bumping this requires updating the SRI hash below and
 // re-vendoring the bundle in ui/redocemb.
-const redocVersion = "3.4.2"
+const redocVersion = "3.5.0"
 
-// redocSRIHash is the sha384 SRI hash of bundles/redoc.standalone.js at
+// redocSRIHash is the sha384 SRI hash of bundles/redoc.standalone.module.js at
 // the pinned version. Re-compute with:
 //
-//	curl -fsSL "https://cdn.jsdelivr.net/npm/redoc@<ver>/bundles/redoc.standalone.js" \
+//	curl -fsSL "https://cdn.jsdelivr.net/npm/redoc@<ver>/bundles/redoc.standalone.module.js" \
 //	    | openssl dgst -sha384 -binary | openssl base64 -A
-const redocSRIHash = "sha384-1KVnbECiaS0hgly5W5c0WSz8Lhq3/yfC25R+7iZeq6PMvSFVubjVkWUwkvkYGMzZ"
+const redocSRIHash = "sha384-Wx7CslRQb4ktwqZ+0JGnEaD46QjSD3UiXqQrBGb52BzHF83e8Vs1jodxyshDOMqK"
 
 // UIOption configures the Redoc UI installed by WithUI.
 type UIOption = uiopt.Option
@@ -188,4 +188,4 @@ init('{{.SpecURL}}', cfg, document.getElementById('redoc'));
 </html>`, importMap, redocURL, redocSRIHash)
 
 // redocURL is the pinned CDN URL of the Redoc ES module.
-const redocURL = "https://cdn.jsdelivr.net/npm/redoc@" + redocVersion + "/bundles/redoc.standalone.js"
+const redocURL = "https://cdn.jsdelivr.net/npm/redoc@" + redocVersion + "/bundles/redoc.standalone.module.js"

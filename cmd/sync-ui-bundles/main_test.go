@@ -417,13 +417,15 @@ func TestWriteFileAtomic(t *testing.T) {
 }
 
 func TestCheckLayout(t *testing.T) {
-	g := layoutGuard{dir: "bundles", known: []string{"redoc.js", "redoc.standalone.js"}}
+	g := layoutGuard{dir: "bundles", known: []string{"redoc.js", "redoc.standalone.js", "redoc.standalone.min.js", "redoc.standalone.module.js"}}
 	ok := makeTarball(t, map[string]string{
-		"package/bundles/redoc.js":            "a",
-		"package/bundles/redoc.standalone.js": "b",
-		"package/bundles/redoc.d.ts":          "types",
-		"package/bundles/redoc.js.map":        "map",
-		"package/other/chunk.js":              "outside the guarded dir",
+		"package/bundles/redoc.js":                   "a",
+		"package/bundles/redoc.standalone.js":        "b",
+		"package/bundles/redoc.standalone.min.js":    "b",
+		"package/bundles/redoc.standalone.module.js": "c",
+		"package/bundles/redoc.d.ts":                 "types",
+		"package/bundles/redoc.js.map":               "map",
+		"package/other/chunk.js":                     "outside the guarded dir",
 	})
 	if err := checkLayout(ok, g, "redoc"); err != nil {
 		t.Fatalf("known layout rejected: %v", err)
@@ -442,7 +444,7 @@ func TestCheckLayout(t *testing.T) {
 func TestRedocBundleIsGuarded(t *testing.T) {
 	for _, b := range bundles {
 		if b.pkg == "redoc" {
-			if b.guard == nil || len(b.files) != 1 || b.files[0].src != "bundles/redoc.standalone.js" {
+			if b.guard == nil || len(b.files) != 1 || b.files[0].src != "bundles/redoc.standalone.module.js" {
 				t.Errorf("redoc bundle = %+v, want the single standalone ES module behind a layout guard", b)
 			}
 			return

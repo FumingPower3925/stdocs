@@ -335,7 +335,7 @@ func WithResponseContentType(status int, contentType string) RouteOpt {
 		// one, so clearing or malforming it fails fast like
 		// WithStreamResponse does.
 		if resp.Stream {
-			validateStreamMediaType("WithResponseContentType on a stream response:", contentType)
+			validateStreamMediaType("WithResponseContentType on a stream response", contentType)
 		}
 		resp.ContentType = contentType
 	}
@@ -350,10 +350,10 @@ func WithResponseContentType(status int, contentType string) RouteOpt {
 //	legacyErrors := stdocs.Opts(stdocs.WithFallbackResponse(500, LegacyError{}))
 //	modernErrors := stdocs.Opts(stdocs.WithFallbackResponse(500, Envelope{}))
 //
-// An explicit WithResponse (even with a nil body) or WithRawResponse
-// for the status wins; entries merely materialized by decorators
-// (WithResponseDescription and friends) still take the fallback
-// body. The first fallback per status wins over later ones, and
+// An explicit WithResponse (even with a nil body), WithRawResponse or
+// WithStreamResponse for the status wins; entries merely
+// materialized by decorators (WithResponseDescription and friends)
+// still take the fallback body. The first fallback per status wins over later ones, and
 // route fallbacks win over mux-level defaults (the narrower scope is
 // more specific). A 401 fallback also supplies the body of the
 // automatic 401 on secured routes — and applies unconditionally on

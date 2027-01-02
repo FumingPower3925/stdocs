@@ -15,10 +15,10 @@ import (
 // CDN version. Bumping the version requires also updating the
 // SRI hash in redoc.go.
 func TestPinnedVersion(t *testing.T) {
-	if redocVersion != "3.4.2" {
-		t.Errorf("redocVersion = %q, want 3.4.2 (re-run SRI hash update)", redocVersion)
+	if redocVersion != "3.5.0" {
+		t.Errorf("redocVersion = %q, want 3.5.0 (re-run SRI hash update)", redocVersion)
 	}
-	wantURL := fmt.Sprintf("https://cdn.jsdelivr.net/npm/redoc@%s/bundles/redoc.standalone.js", redocVersion)
+	wantURL := fmt.Sprintf("https://cdn.jsdelivr.net/npm/redoc@%s/bundles/redoc.standalone.module.js", redocVersion)
 	// Redoc 3 is an ES module. Its SRI pin lives in an import map, which
 	// makes the browser verify every fetch of the module (a preload
 	// link's integrity alone covers only the preload fetch); the page
