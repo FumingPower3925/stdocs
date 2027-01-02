@@ -17,7 +17,7 @@ Requirements:
 - Go 1.24 or later; CI runs the suite on every stable patch release
   at or above that floor, and the lint/format jobs use the latest
   stable.
-- `golangci-lint` v2.12.2 (matches CI; `brew install golangci-lint` on macOS).
+- `golangci-lint` v2.16.0 (matches CI; `brew install golangci-lint` on macOS).
 
 ## Running the tests
 

@@ -182,7 +182,7 @@ list instead of silent rot.
 
 ## Upgrading the Redoc UI from Redoc 2 to Redoc 3
 
-`ui/redoc` and `ui/redocemb` now ship Redoc 3 (3.4.2) instead of Redoc
+`ui/redoc` and `ui/redocemb` now ship Redoc 3 (3.5.0) instead of Redoc
 2.5.4. The Go entry points are unchanged (`redoc.WithUI()`,
 `redocemb.WithUI()`, `WithConfiguration`, `AssetHandler`), but Redoc 3
 changed how it is loaded, themed and configured, and three things need
@@ -230,7 +230,7 @@ log errors). It is a plain default: `WithConfiguration(map[string]any{
 that host with `stdocs.WithCSP`.
 
 **Loading and CSP: one ES module.** Redoc 3 is a single self-contained
-ES module (`redoc.standalone.js`, ~2.5 MB, which carries its own styles)
+ES module (`redoc.standalone.module.js`, ~2.5 MB, which carries its own styles)
 instead of a classic script that defined a global `Redoc`.
 
 - `ui/redoc` declares the pinned jsDelivr URL in an inline
